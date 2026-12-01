@@ -33,3 +33,9 @@ Each run gets one dated entry: environment, what was checked (E0), choices made 
   - After a successful run, conda's batch wrapper can print "'capture-output' is not recognized" (exit 9009). This is harmless; the pipeline had already finished and written its outputs.
   - `CLASS_FIELD` shows `null` in the manifest because the canopy raster was read from cache. The detected field was `CLASS_NAME`.
 - E1: U-Net used. E3: partly consistent (rescale 0.551); negative control −0.197 °C (not ≈ 0, see RESULTS.md). H3: supported at all budgets.
+
+### Run 2a (extension, amendment A1) — 2026-12-01, superseded
+- Code ba9c01f; outputs in `outputs/run2a_superseded/` (tables only). Upstream results (E1–E3) were identical to run 1.
+- **Superseded because the budget check failed.** Added canopy was 100.0004 ha and 200.0019 ha for the 100 / 200 ha budgets (49.9999 and 399.994 ha for the others). Cause: the remaining budget was accumulated in float32 (NumPy 2 keeps float32 when a Python float is combined with a float32), so rounding error built up over ~1,000 cells. The error (≤ 0.002 ha) is far below anything that matters for results, but it breaks the A1.1 tolerance (1e-6 ha). Fixed by float64 accounting.
+- **Tie-breaking found to matter for Canopy gap first.** Many candidate cells have exactly 0 canopy and tie on the score. Run 1 (quicksort) and run 2a (stable sort) ordered the ties differently: 50 ha gave 26,671 vs 6,791 person-°C. Fixed by breaking ties with a fixed seeded random order for every strategy (`TIEBREAK`, seed 43). Ties are reported in `table_score_ties.csv`. This is a methodological finding: rules with many tied scores are not fully specified without a tie rule.
+- Run 2a results are kept for transparency and are not reported as findings.

@@ -1,0 +1,25 @@
+hypothesis,budget_ha,comparison,model-targeted,other,ratio,group gain,all-resident loss,trade-off (>5% / >5%)
+H4,50,Model-targeted vs Population-first,185056.9733,216974.1849,0.8529,,,
+H4,50,Model-targeted vs Population × heat,185056.9733,221819.4251,0.8343,,,
+H4,50,Model-targeted vs Cooling-only,185056.9733,48017.3707,3.854,,,
+H4,50,verdict (beats Population-first AND Population × heat),185056.9733,,0.0,,,
+H5,50,Model-targeted (65+) vs Model-targeted (all),22213.8372,34281.8567,1.5433,0.5433,0.1092,True
+H5,50,Model-targeted (poverty) vs Model-targeted (all),52341.9416,82613.8572,1.5783,0.5783,0.0547,True
+H4,100,Model-targeted vs Population-first,358115.6073,388972.7762,0.9207,,,
+H4,100,Model-targeted vs Population × heat,358115.6073,402108.5273,0.8906,,,
+H4,100,Model-targeted vs Cooling-only,358115.6073,77322.3202,4.6315,,,
+H4,100,verdict (beats Population-first AND Population × heat),358115.6073,,0.0,,,
+H5,100,Model-targeted (65+) vs Model-targeted (all),43569.76,60738.9314,1.3941,0.3941,0.1199,True
+H5,100,Model-targeted (poverty) vs Model-targeted (all),97518.5438,140461.9261,1.4404,0.4404,0.1357,True
+H4,200,Model-targeted vs Population-first,662042.6389,688758.1664,0.9612,,,
+H4,200,Model-targeted vs Population × heat,662042.6389,695373.154,0.9521,,,
+H4,200,Model-targeted vs Cooling-only,662042.6389,127763.0385,5.1818,,,
+H4,200,verdict (beats Population-first AND Population × heat),662042.6389,,0.0,,,
+H5,200,Model-targeted (65+) vs Model-targeted (all),81588.3876,103761.5363,1.2718,0.2718,0.1357,True
+H5,200,Model-targeted (poverty) vs Model-targeted (all),178675.1982,236874.3993,1.3257,0.3257,0.1408,True
+H4,400,Model-targeted vs Population-first,1160974.5217,1195632.9546,0.971,,,
+H4,400,Model-targeted vs Population × heat,1160974.5217,1189382.7567,0.9761,,,
+H4,400,Model-targeted vs Cooling-only,1160974.5217,230949.9772,5.027,,,
+H4,400,verdict (beats Population-first AND Population × heat),1160974.5217,,0.0,,,
+H5,400,Model-targeted (65+) vs Model-targeted (all),144479.2317,171615.5412,1.1878,0.1878,0.1243,True
+H5,400,Model-targeted (poverty) vs Model-targeted (all),309051.4685,389153.8691,1.2592,0.2592,0.1153,True

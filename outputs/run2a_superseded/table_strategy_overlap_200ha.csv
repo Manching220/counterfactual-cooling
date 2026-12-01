@@ -1,0 +1,10 @@
+,Hottest first,HVI first,Canopy gap first,Model-targeted,Population-first,Cooling-only,Population × heat,Model-targeted (65+),Model-targeted (poverty)
+Hottest first,1.0,0.027,0.067,0.054,0.013,0.126,0.043,0.051,0.067
+HVI first,0.027,1.0,0.005,0.027,0.01,0.004,0.029,0.03,0.044
+Canopy gap first,0.067,0.005,1.0,0.072,0.002,0.171,0.004,0.054,0.062
+Model-targeted,0.054,0.027,0.072,1.0,0.318,0.087,0.4,0.337,0.326
+Population-first,0.013,0.01,0.002,0.318,1.0,0.002,0.456,0.211,0.147
+Cooling-only,0.126,0.004,0.171,0.087,0.002,1.0,0.005,0.099,0.06
+Population × heat,0.043,0.029,0.004,0.4,0.456,0.005,1.0,0.234,0.24
+Model-targeted (65+),0.051,0.03,0.054,0.337,0.211,0.099,0.234,1.0,0.133
+Model-targeted (poverty),0.067,0.044,0.062,0.326,0.147,0.06,0.24,0.133,1.0

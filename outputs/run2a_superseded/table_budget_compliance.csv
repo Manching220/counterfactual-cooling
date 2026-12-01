@@ -1,0 +1,41 @@
+budget_ha,strategy,canopy_added_ha,budget_ok,max excess over plantable,max canopy after
+50,Hottest first,49.9999,True,0.0,1.0
+50,HVI first,49.9999,True,0.0,1.0
+50,Canopy gap first,49.9999,True,0.0,1.0
+50,Model-targeted,49.9999,True,0.0,1.0
+50,Population-first,49.9999,True,0.0,1.0
+50,Cooling-only,49.9999,True,0.0,1.0
+50,Population × heat,49.9999,True,0.0,1.0
+50,Model-targeted (65+),49.9999,True,0.0,1.0
+50,Model-targeted (poverty),49.9999,True,0.0,1.0
+50,Random (5 seeds × 100),49.9999,True,0.0,1.0
+100,Hottest first,100.0004,False,0.0,1.0
+100,HVI first,100.0004,False,0.0,1.0
+100,Canopy gap first,100.0004,False,0.0,1.0
+100,Model-targeted,100.0003,False,0.0,1.0
+100,Population-first,100.0004,False,0.0,1.0
+100,Cooling-only,100.0003,False,0.0,1.0
+100,Population × heat,100.0004,False,0.0,1.0
+100,Model-targeted (65+),100.0003,False,0.0,1.0
+100,Model-targeted (poverty),100.0004,False,0.0,1.0
+100,Random (5 seeds × 100),100.0004,False,0.0,1.0
+200,Hottest first,200.0019,False,0.0,1.0
+200,HVI first,200.0019,False,0.0,1.0
+200,Canopy gap first,200.0018,False,0.0,1.0
+200,Model-targeted,200.0019,False,0.0,1.0
+200,Population-first,200.0019,False,0.0,1.0
+200,Cooling-only,200.0018,False,0.0,1.0
+200,Population × heat,200.0019,False,0.0,1.0
+200,Model-targeted (65+),200.0018,False,0.0,1.0
+200,Model-targeted (poverty),200.0019,False,0.0,1.0
+200,Random (5 seeds × 100),200.0019,False,0.0,1.0
+400,Hottest first,399.9942,True,0.0,1.0
+400,HVI first,399.994,True,0.0,1.0
+400,Canopy gap first,399.9942,True,0.0,1.0
+400,Model-targeted,399.9942,True,0.0,1.0
+400,Population-first,399.994,True,0.0,1.0
+400,Cooling-only,399.9946,True,0.0,1.0
+400,Population × heat,399.994,True,0.0,1.0
+400,Model-targeted (65+),399.9942,True,0.0,1.0
+400,Model-targeted (poverty),399.9941,True,0.0,1.0
+400,Random (5 seeds × 100),399.9941,True,0.0,1.0

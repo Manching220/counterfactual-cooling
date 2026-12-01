@@ -881,17 +881,20 @@ def local_effect(canopy=can_now, dmax=DELTA_MAX):
     d = np.zeros((H, W)); d[valid] = f_model.predict(to_X(f2, M_COLS)) - f_model.predict(to_X(f, M_COLS))
     return d
 
+TIEBREAK = np.random.default_rng(SEED + 1).random((H, W))   # fixed, seeded order among cells with equal scores
+
 def choose(order_score, budget_ha, canopy=can_now, dmax=DELTA_MAX):
-    """Greedy allocation in descending score. Returns the canopy fraction added per cell; the last cell gets only the
-    remaining budget, so Σ added ≤ budget and each cell ≤ its plantable capacity."""
-    pl = plantable(canopy, dmax); cand = np.where(valid & (pl > 0.01))
-    order = np.argsort(-order_score[cand], kind="stable")
+    """Greedy allocation in descending score (ties broken by a fixed seeded random order). Returns the canopy fraction
+    added per cell; the last cell gets only the remaining budget, so Σ added ≤ budget and each cell ≤ its capacity.
+    Budget arithmetic is in float64 (float32 accumulation overshot the budget by ~0.002 ha in run 2a)."""
+    pl = plantable(canopy, dmax).astype("float64"); cand = np.where(valid & (pl > 0.01))
+    order = np.lexsort((TIEBREAK[cand], -np.asarray(order_score, dtype="float64")[cand]))
     add = np.zeros((H, W)); remaining = float(budget_ha)
     for k in order:
         if remaining <= 1e-9:
             break
         r, c = cand[0][k], cand[1][k]
-        a = min(pl[r, c], remaining / CELL_HA)
+        a = float(min(pl[r, c], remaining / CELL_HA))
         add[r, c] = a; remaining -= a * CELL_HA
     return add
 
@@ -937,6 +940,12 @@ def metrics(eff, add, canopy=can_now, budget=None, dmax=DELTA_MAX):
     return m
 
 scores = score_strategies()
+_pl0 = plantable(can_now); _cand0 = valid & (_pl0 > 0.01)
+ties = pd.DataFrame([{"strategy": n, "candidate cells": int(_cand0.sum()),
+                      "distinct scores": int(np.unique(np.round(np.asarray(sc, dtype="float64")[_cand0], 9)).size),
+                      "cells sharing the most common score": int(pd.Series(np.round(np.asarray(sc, dtype="float64")[_cand0], 9)).value_counts().iloc[0])}
+                     for n, sc in scores.items()])
+ties.to_csv(OUT / "table_score_ties.csv", index=False); display(ties)
 ORIGINAL = ["Hottest first", "HVI first", "Canopy gap first", "Model-targeted"]
 results, allocs = [], {}
 for B in BUDGETS_HA:
