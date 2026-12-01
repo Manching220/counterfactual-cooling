@@ -28,3 +28,8 @@ A cell is analysed if it is inside the city, has valid relative LST in periods A
 - **D8 index field:** detected by name. Set `HVI_FIELD` if the wrong column is picked, and record the choice in RUN_LOG.md.
 - **D5 heights:** Overture height coverage varies. The share of buildings with a known height is printed and goes into RUN_LOG.md.
 - **D2 Landsat 5 vs 8:** different sensors. The relative LST reduces this; the residual is discussed in the limitations.
+
+## Amendments
+
+- **2026-11-30 — D7 population source.** The Census API now requires a key. Without `CENSUS_API_KEY`, tract population, residents 65+ and the poverty share come from the CDC/ATSDR SVI 2022 Pennsylvania file (`E_TOTPOP`, `E_AGE65`, `E_POV150`). SVI 2022 republishes the same ACS 2018–2022 estimates. Its poverty measure is **below 150 % of the poverty line**, not 100 %. The source used is recorded in `manifest.json` (`POP_SOURCE`).
+- **2026-11-30 — local run environment.** On Windows, PyTorch and LightGBM load different OpenMP runtimes. The local launcher sets `KMP_DUPLICATE_LIB_OK=TRUE`. This is a known workaround and is noted as a limitation.

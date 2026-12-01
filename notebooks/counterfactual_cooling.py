@@ -320,25 +320,40 @@ elev = to_grid(dem["data"].isel(time=0).values.astype("float32"), dem.odc.geobox
 # %% [markdown]
 # ## 5. Population (ACS 2018–2022) and the City's Heat Vulnerability Index
 #
-# Tract population, residents 65+, and residents below the poverty line come from the Census API.
+# Tract population, residents 65+, and residents in poverty come from the ACS 2018–2022 5-year estimates:
+# from the Census API if `CENSUS_API_KEY` is set, otherwise from the CDC/ATSDR SVI 2022 file, which republishes the
+# same ACS tract estimates without a key (its poverty measure is below 150 % of the poverty line).
 # They are spread to 100 m cells in proportion to building footprint area (dasymetric mapping);
 # tracts with no buildings are spread by land area.
 
 # %%
 acs_path = cached("acs_tracts.csv")
+CENSUS_API_KEY = os.environ.get("CENSUS_API_KEY", "")
 if not acs_path.exists():
-    old = [f"B01001_{i:03d}E" for i in list(range(20, 26)) + list(range(44, 50))]
-    var = ["B01003_001E", "B17001_001E", "B17001_002E"] + old
-    url = ("https://api.census.gov/data/2022/acs/acs5?get=" + ",".join(var) +
-           "&for=tract:*&in=state:42%20county:101")
-    js = requests.get(url, timeout=120).json()
-    acs = pd.DataFrame(js[1:], columns=js[0])
-    for v in var: acs[v] = pd.to_numeric(acs[v], errors="coerce").clip(lower=0)
-    acs["GEOID"] = acs.state + acs.county + acs.tract
-    acs["pop"] = acs.B01003_001E; acs["pop65"] = acs[old].sum(axis=1)
-    acs["pov_rate"] = acs.B17001_002E / acs.B17001_001E.replace(0, np.nan)
-    acs[["GEOID", "pop", "pop65", "pov_rate"]].to_csv(acs_path, index=False)
+    if CENSUS_API_KEY:      # ACS 5-year via the Census API (a free key is now required)
+        old = [f"B01001_{i:03d}E" for i in list(range(20, 26)) + list(range(44, 50))]
+        var = ["B01003_001E", "B17001_001E", "B17001_002E"] + old
+        url = ("https://api.census.gov/data/2022/acs/acs5?get=" + ",".join(var) +
+               "&for=tract:*&in=state:42%20county:101&key=" + CENSUS_API_KEY)
+        js = requests.get(url, timeout=120).json()
+        acs = pd.DataFrame(js[1:], columns=js[0])
+        for v in var: acs[v] = pd.to_numeric(acs[v], errors="coerce").clip(lower=0)
+        acs["GEOID"] = acs.state + acs.county + acs.tract
+        acs["pop"] = acs.B01003_001E; acs["pop65"] = acs[old].sum(axis=1)
+        acs["pov_rate"] = acs.B17001_002E / acs.B17001_001E.replace(0, np.nan)
+        acs["source"] = "ACS 2018-2022 (Census API); poverty = below 100% of poverty line"
+    else:                   # no key: CDC/ATSDR SVI 2022, which republishes the same ACS 2018-2022 tract estimates
+        svi = pd.read_csv("https://svi.cdc.gov/Documents/Data/2022/csv/states/Pennsylvania.csv", dtype={"FIPS": str})
+        svi = svi[svi.FIPS.str.startswith("42101")].copy()
+        for v in ("E_TOTPOP", "E_AGE65", "E_POV150"):
+            svi[v] = pd.to_numeric(svi[v], errors="coerce").where(lambda x: x >= 0)
+        acs = pd.DataFrame({"GEOID": svi.FIPS, "pop": svi.E_TOTPOP, "pop65": svi.E_AGE65,
+                            "pov_rate": svi.E_POV150 / svi.E_TOTPOP.replace(0, np.nan)})
+        acs["source"] = "CDC/ATSDR SVI 2022 (ACS 2018-2022); poverty = below 150% of poverty line"
+    acs[["GEOID", "pop", "pop65", "pov_rate", "source"]].to_csv(acs_path, index=False)
 acs = pd.read_csv(acs_path, dtype={"GEOID": str})
+POP_SOURCE = acs.source.iloc[0]; print("population source:", POP_SOURCE)
+acs = acs.drop(columns="source")
 tracts = tracts.merge(acs, on="GEOID", how="left")
 tracts["pov_rate"] = tracts.pov_rate.fillna(tracts.pov_rate.median())
 
@@ -1041,7 +1056,7 @@ def sha256(path, chunk=1 << 22):
 manifest = {
     "created_utc": datetime.datetime.utcnow().isoformat(timespec="seconds"),
     "python": platform.python_version(), "lightgbm": lgb.__version__, "torch": torch.__version__,
-    "settings": {"RES": RES, "FINE": FINE, "DELTA_MAX": DELTA_MAX, "BUDGETS_HA": BUDGETS_HA, "MIN_CLEAR": MIN_CLEAR,
+    "settings": {"POP_SOURCE": POP_SOURCE, "RES": RES, "FINE": FINE, "DELTA_MAX": DELTA_MAX, "BUDGETS_HA": BUDGETS_HA, "MIN_CLEAR": MIN_CLEAR,
                  "SEED": SEED, "YEAR_TRAIN": YEAR_TRAIN, "YEAR_NOW": YEAR_NOW, "CLASS_FIELD": CLASS_FIELD, "HVI_FIELD": HVI_FIELD,
                  "BEST_LGB": BEST_LGB, "periods": {P["name"]: LS[P["name"]]["dates"] for P in (PERIOD_A, PERIOD_B, PERIOD_C)}},
     "inputs": {p.name: {"bytes": p.stat().st_size, "sha256": sha256(p)} for p in sorted(CACHE.iterdir()) if p.is_file()},
