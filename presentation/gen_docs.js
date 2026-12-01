@@ -1,21 +1,21 @@
 // Builds the speaker-script and cue-card markdown from notes.js
 const fs = require("fs");
 const N = require("./notes.js");
-const T = ["Counterfactual Cooling (cover)", "Is the Hottest Place the Best Place to Plant Trees?", "From Heat Mapping to Planting Decisions",
-  "Understanding Philadelphia", "Research Framework", "Mapping Canopy and Predicting Urban Heat", "How Reliable Are the Cooling Estimates?",
-  "Where Could Additional Trees Provide Cooling?", "Which Planting Strategy Delivers the Greatest Benefit?", "Who Benefits from Tree Planting?",
-  "From Cooling Estimates to Planning Decisions"];
-const ST = ["—", "Stage 1", "Overview", "Stage 1", "Overview", "Stage 2", "Stage 2", "Stage 2→3", "Stage 3", "Stage 4", "Conclusion"];
+const T = ["Counterfactual Cooling (title)", "Is the Hottest Place the Best Place to Plant Trees?", "From Urban Heat Mapping to Planting Decisions",
+  "Understanding Philadelphia", "From Urban Data to Planting Recommendations", "Mapping Trees and Predicting Surface Temperature", "How Reliable Are the Cooling Estimates?",
+  "Estimating Cooling and Allocating New Canopy", "Which Planting Strategy Provides the Greatest Benefit?", "Where Should Philadelphia Plant Trees?",
+  "What Can Urban Planners Learn from This Study?"];
+const ST = ["Title", "Motivation", "Research questions", "Study area", "Framework", "RQ1", "RQ2", "Method (RQ2→RQ3)", "RQ3", "RQ3 result", "Conclusion"];
 const sec = t => { const [m, s] = t.split(":"); return +m * 60 + +s; };
 const fmt = x => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
 const wc = s => s.split(/\s+/).length;
 let cum = 0, words = 0;
 let md = `# Final Presentation — Speaker Script / 演讲稿\n\nCounterfactual Cooling · AI for Urban Sustainability · University of Pennsylvania · December 2026\n\n`;
-md += `**Core question:** Where should we plant trees to maximize cooling benefits for Philadelphia residents?\n\n`;
+md += `**Core question:** Where should Philadelphia plant trees to maximize cooling benefits for residents? (cooling benefit = population-weighted, model-estimated land surface cooling)\n\n`;
 md += `## 1. 汇报时间分配表\n\n| Slide | Title | Stage | Time | Words | Cumulative |\n|---|---|---|---|---|---|\n`;
 N.forEach((n, i) => { cum += sec(n.t); words += wc(n.en); md += `| ${i + 1} | ${T[i]} | ${ST[i]} | ${n.t} | ${wc(n.en)} | ${fmt(cum)} |\n`; });
 md += `| | **Total** | | **${fmt(cum)}** | **${words}** | |\n\n`;
-md += `约 75 词/分钟的语速，正式部分约 ${fmt(cum)}，为 10 分钟汇报留出约 1.5 分钟用于停顿、切页和现场发挥。备用页 12–18 不计入时间，答辩时按需跳转。如果超时，第 4 页和第 6 页可以各缩短 10 秒（只读数字，不读数据来源）。\n\n`;
+md += `约 80 词/分钟的语速，正式部分约 ${fmt(cum)}，为 10 分钟汇报留出约 1.5 分钟用于停顿、切页和现场发挥。备用页 12–20（Backup A–I）不计入时间，答辩时按需跳转。如果超时，可把第 4 页缩短到只读三个数字，第 6 页只讲 LightGBM 的“输入→输出→改变树冠”三步，各节省约 10 秒。\n\n`;
 md += `## 2. Continuous English script (${words} words) — 可直接打印练习\n\n`;
 N.forEach((n, i) => { md += `**[${i + 1}] ${T[i]}** *(${n.t})*  \n${n.en}\n\n`; });
 md += `## 3. 逐页中英文演讲稿（含提示词、指向、过渡句）\n\n`;

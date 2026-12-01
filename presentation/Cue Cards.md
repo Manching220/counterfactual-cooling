@@ -4,16 +4,16 @@ One card per slide. If you forget the script, read the opening line, then follow
 
 <div class="card">
 
-### 1 · Counterfactual Cooling (cover) · 0:20
+### 1 · Counterfactual Cooling (title) · 0:20
 
-- planning question
+- Counterfactual Cooling
 - where to plant
-- Philadelphia residents
-- ML + satellite + spatial
+- residents
+- model-based cooling
 
-**Opening line:** Good afternoon. My project asks a simple planning question: Where should we plant trees to maximize cooling benefits for Philadelphia residents?
+**Opening line:** Good afternoon. My project is called Counterfactual Cooling.
 
-**Transition:** To answer it, I combine machine learning, satellite imagery, and spatial analysis.
+**Transition:** By cooling benefits, I mean how much surface cooling residents could get, based on a model.
 
 </div>
 
@@ -21,36 +21,35 @@ One card per slide. If you forget the script, read the opening line, then follow
 
 ### 2 · Is the Hottest Place the Best Place to Plant Trees? · 0:45
 
-- heat uneven
-- canopy varies
-- residents uneven
-- hottest ≠ best
+- hot areas
+- uneven canopy
+- where people live
+- maps do not match
 
-**Opening line:** Let me start with the city. On the left, heat is uneven: some areas are much hotter.
+**Opening line:** Let me start with the city. The left map shows summer surface temperature.
 
-**Transition:** So here is the planning tension: the hottest places are not always where new trees would help the most people.
-
-</div>
-
-<div class="card">
-
-### 3 · From Heat Mapping to Planting Decisions · 0:35
-
-- 01 prediction
-- 02 cooling potential
-- 03 decisions and equity
-
-**Opening line:** I answer this in three steps. First, prediction: can we map tree canopy and predict surface temperature?
-
-**Transition:** Third, planning decisions and equity: which strategies give larger benefits, and who benefits?
+**Transition:** So the hottest place is not always the best place to plant trees.
 
 </div>
 
 <div class="card">
 
-### 4 · Understanding Philadelphia · 0:35
+### 3 · From Urban Heat Mapping to Planting Decisions · 0:35
 
-- Philadelphia
+- RQ1 prediction
+- RQ2 cooling + history
+- RQ3 strategies + locations
+
+**Opening line:** I answer the main question with three research questions.
+
+**Transition:** Third, which planting strategy gives the greatest benefit, and where should we plant?
+
+</div>
+
+<div class="card">
+
+### 4 · Understanding Philadelphia · 0:30
+
 - 100 m grid
 - 35,230 cells
 - 1.59 million
@@ -58,37 +57,41 @@ One card per slide. If you forget the script, read the opening line, then follow
 
 **Opening line:** The study area is the City of Philadelphia.
 
-**Transition:** Details are in the backup slides.
+**Transition:** All the data are public.
 
 </div>
 
 <div class="card">
 
-### 5 · Research Framework · 0:45
+### 5 · From Urban Data to Planting Recommendations · 0:40
 
-- U-Net = canopy
-- LightGBM = temperature
-- scenarios + history
-- siting + equity
+- urban data
+- U-Net
+- LightGBM
+- add canopy
+- check history
+- 8 strategies
+- map
 
-**Opening line:** This is the research framework. Step one: a U-Net, a deep learning model, maps tree canopy from aerial images.
+**Opening line:** Here is the research framework. I start with urban data.
 
-**Transition:** Step four: I compare siting strategies under the same canopy budget, and check who benefits.
+**Transition:** Finally, I map the recommended locations.
 
 </div>
 
 <div class="card">
 
-### 6 · Mapping Canopy and Predicting Urban Heat · 0:45
+### 6 · Mapping Trees and Predicting Surface Temperature · 1:10
 
-- IoU 0.699 vs 0.528
-- R² 0.862
-- buildings + canopy nearby
-- basis for scenarios
+- U-Net: image → canopy
+- IoU 0.699
+- LightGBM: features → temperature
+- change canopy
+- R² 0.862, 1.66 °C
 
-**Opening line:** First, prediction. The U-Net reaches an IoU of 0.699, compared with 0.528 for a simple NDVI threshold.
+**Opening line:** Now the two models. The U-Net is a deep learning model.
 
-**Transition:** But good prediction alone does not show what new trees would do.
+**Transition:** Once the model is trained, I can change the amount of tree canopy and estimate how surface temperature might change.
 
 </div>
 
@@ -99,74 +102,73 @@ One card per slide. If you forget the script, read the opening line, then follow
 - 2008→2018
 - −0.652 vs −0.359
 - 1.8×
-- same direction built in
+- partly consistent
 - not causal
 
-**Opening line:** So, how reliable are the cooling estimates? I compared the model with real canopy changes from 2008 to 2018.
+**Opening line:** But how reliable are these cooling estimates? I compared the model with real canopy changes from 2008 to 2018.
 
-**Transition:** These are scenario estimates, not causal effects.
-
-</div>
-
-<div class="card">
-
-### 8 · Where Could Additional Trees Provide Cooling? · 0:45
-
-- capacity ≤ 20 pp
-- cooling potential
-- population × cooling
-- area budget
-- full-model evaluation
-
-**Opening line:** Next, where could new trees provide cooling? Map one shows how much canopy each cell can add, up to twenty percentage points.
-
-**Transition:** Then the full model evaluates every result.
+**Transition:** I treat the model numbers as scenario estimates, not proven causal effects.
 
 </div>
 
 <div class="card">
 
-### 9 · Which Planting Strategy Delivers the Greatest Benefit? · 1:10
+### 8 · Estimating Cooling and Allocating New Canopy · 0:50
 
-- same budget, same model
+- max +20 pp
+- area budget, not money
+- score → fill top cells
+- same model
+- residents × cooling
+
+**Opening line:** Next, how do I add canopy and choose locations?
+
+**Transition:** This gives person-degrees, a comparison index, not felt temperature.
+
+</div>
+
+<div class="card">
+
+### 9 · Which Planting Strategy Provides the Greatest Benefit? · 1:10
+
+- same cells, budget, model
 - 695k / 689k / 662k
 - population leads
-- beats HVI, heat, gap
-- where people live
+- hottest cells = few people
 
-**Opening line:** This is the main result. All eight strategies use the same 200-hectare budget and the same temperature model.
+**Opening line:** This is the main result. All eight strategies use the same cells, the same budget and the same model.
 
-**Transition:** This suggests that where people live is very important in tree-planting decisions.
-
-</div>
-
-<div class="card">
-
-### 10 · Who Benefits from Tree Planting? · 1:05
-
-- not the only goal
-- maps change
-- Jaccard 0.34 / 0.33
-- +27.2 / −13.6
-- +32.6 / −14.1
-
-**Opening line:** But maximizing total cooling is not the only planning goal.
-
-**Transition:** But maximizing total cooling is not the only planning goal.
+**Transition:** Where people live is very important.
 
 </div>
 
 <div class="card">
 
-### 11 · From Cooling Estimates to Planning Decisions · 0:55
+### 10 · Where Should Philadelphia Plant Trees? · 1:05
 
-- people, not only heat
-- estimates uncertain
-- equity explicit
-- candidate areas
-- for whom
+- Population × Heat, 200 ha
+- dense, hot, few trees
+- Lower Moyamensing, Cobbs Creek, Upper Kensington
+- top 10 > half
+- 430 shared cells
 
-**Opening line:** So, where should we plant trees? First, consider people, not only heat.
+**Opening line:** So, where should Philadelphia plant trees? This map shows the Population times Heat plan at 200 hectares.
+
+**Transition:** These are preliminary recommendations, not a final planting plan.
+
+</div>
+
+<div class="card">
+
+### 11 · What Can Urban Planners Learn from This Study? · 0:45
+
+- ML supports mapping
+- check estimates
+- population is key
+- not only hottest
+- thank you
+
+**Opening line:** To conclude, three lessons. First, machine learning can support canopy mapping and temperature prediction.
 
 **Transition:** Thank you.
 

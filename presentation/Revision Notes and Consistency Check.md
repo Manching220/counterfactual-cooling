@@ -1,57 +1,115 @@
-# Final Presentation — 最终修改说明与科学一致性检查
+# 项目修改说明、文件变更清单与一致性检查（研究范围调整 A3）
 
-版本：v2（规划叙事版），2026-12-01。v1 保留在仓库历史中。没有新增模型、实验或数据。
+日期：2026-12-01。本次调整只精简研究范围和汇报叙事，没有新增模型，也没有重新训练 U-Net 或 LightGBM。新的选址地图直接用最终版本（run 3）已保存的 200 公顷分配结果生成。
 
-## 1. 叙事变化
+## 1. 删除了哪些研究内容（移出正式主线，但未物理删除）
 
-- 全篇围绕一个核心规划问题：**Where should we plant trees to maximize cooling benefits for Philadelphia residents?** 这个问题出现在封面、第 3 页、第 11 页和演讲稿首尾。
-- 按四个阶段组织：Stage 1 Understand the City（第 2、4 页）→ Stage 2 Estimate Cooling Potential（第 6–8 页）→ Stage 3 Compare Siting Strategies（第 9 页）→ Stage 4 Evaluate Environmental Equity（第 10 页）。各页右上角标注所属阶段。
-- 不再把“AI 能否胜过传统方法”作为主线，它只是第 9 页策略比较中的一个次级结果。
+| 内容 | 处理方式 |
+|---|---|
+| 老年居民（65+）和贫困人口优先的选址变体、群体收益比较、效率–公平权衡（原 RQ5 / H5 / E7） | 归档为探索性分析：报告附录 D 和图 A3；代码与表格（`table_equity_strategies.csv`、`table_hypotheses_ext.csv`）原样保留 |
+| 群体选址地图及 Jaccard 0.34 / 0.33 比较 | 从 PPT、演讲稿和报告正文中删除，只保留在归档附录 |
+| 正式汇报中 65+ 和贫困人口的数据介绍 | 已从第 1 页图、第 4 页和备用页 A 删除 |
+| 五种温度预测模型的详细对比 | 移到报告附录 A（表格和图 A1）和 PPT 备用页 C；正文只用一段话说明为什么选 LightGBM，并注明随机森林几乎同样准确（0.859 vs 0.862） |
+| SHAP 详细图 | 移到报告附录 B 和备用页 E |
+| “AI 胜过 / 不如传统方法”的叙事 | 改为“种树策略比较”；页面上的 “AI” 只保留在课程名中 |
 
-## 2. 逐页修改
+## 2. 保留了哪些研究内容
 
-| 页 | 新标题 | 主要修改 |
+- 研究区与数据：100 米网格、35,230 个分析单元、约 159 万居民、NAIP、Landsat、建筑、地形、水体、ACS 居民和 HVI。
+- U-Net 树冠识别：空间划分、IoU 0.699 vs NDVI 0.528、示例图。
+- LightGBM 地表温度预测：9 个输入变量（已按代码 `M_COLS` 核对），目标为相对地表温度；空间交叉验证 R² 0.862、RMSE 1.66 °C 及稳健性检验。
+- 反事实降温情景：同一模型预测两次，并重新计算邻域树冠（溢出效应）。
+- 历史观测验证：−0.652 vs −0.359 °C / +10 pp，结论为“部分一致”；负对照、置信区间、单调约束说明和稳健性检验均保留。
+- 八种选址策略、50–400 公顷四种预算、person-°C 指标、全部敏感性分析，以及无约束评价模型下的例外（+0.6 %）。
+- HVI-first 仍是八种策略之一。
+
+## 3. 研究问题的重组（修订 A3）
+
+| 新研究问题 | 对应的原假设 | 结论（未改变） |
 |---|---|---|
-| 1 | Counterfactual Cooling | 加入核心问题框；保留正式标题和真实 LST 地图；去掉 AI 主线 |
-| 2 | Is the Hottest Place the Best Place to Plant Trees? | 三个城市现象（热、树冠、人口）对应三张地图；底部写出规划矛盾 |
-| 3 | From Heat Mapping to Planting Decisions | 三层：Prediction / Cooling Potential / Planning Decisions and Equity；加四阶段路线条；RQ1–RQ5 归入三层 |
-| 4 | Understanding Philadelphia | 35,230 cells、100 m、1.59 M residents；数据分三组；注明 Landsat 30 m 是产品输出网格 |
-| 5 | Research Framework | 四个模块：U-Net / LightGBM / 反事实模拟 + 历史比较 / 预算选址 + 人口加权评价；每个模块配一张真实小图（新渲染） |
-| 6 | Mapping Canopy and Predicting Urban Heat | 左：U-Net 样本 + IoU 0.699 vs 0.528；右：空间 CV R² 图 + 0.862；SHAP 图移到附录 D，正式页只保留一句话 |
-| 7 | How Reliable Are the Cooling Estimates? | −0.652 vs −0.359、约 1.8 倍；说明单调约束使方向一致不是独立证据；“scenario estimates, not causal effects” |
-| 8 | Where Could Additional Trees Provide Cooling? | 新渲染三联图（扩张容量 / 局部降温潜力 / 200 ha 模型定向情景）；排序公式与完整模型评价分成两个框；预算 = 新增树冠面积；启发式，不保证全局最优 |
-| 9 | Which Planting Strategy Delivers the Greatest Benefit? | 200 ha 条形图为主图（八种策略统一配色），50–400 ha 曲线为辅图；注明同一温度模型评价；保留无约束模型例外；结论：Population distribution is a major factor |
-| 10 | Who Benefits from Tree Planting? | 新渲染三张推荐区地图，标签为 All Residents / Residents 65+ / Below Poverty；两张数字卡片；注明比较基准；用 Jaccard 0.34 / 0.33 代替“约三分之一” |
-| 11 | From Cooling Estimates to Planning Decisions | 三条规划发现、实践建议、三项局限；右侧候选区地图（标明属于 Model-targeted，且不是收益最高的策略）；推荐的结束语 |
-| 12–18 | Appendix A–G | 删除全部 “(AI)” 标签；附录 B/C 加入“为什么用 U-Net / LightGBM”；附录 D 加入“为什么有差距”；附录 E 加入完整评分规则和“为什么人口规则表现更好”；附录 F 加入比较基准和“未检验简单群体规则”；附录 G 标题改为种植可行性 |
+| RQ1 地表温度预测 | H1 | 支持 |
+| RQ2 降温潜力与历史验证 | H2 | 部分一致 |
+| RQ3 种树选址 | H3 + H4（原 RQ3 + RQ4） | H3 支持；H4 不支持 |
 
-## 3. 术语统一
+修订 A3 写在 `docs/EXPERIMENT_PROTOCOL.md` 中，注明日期为 2026-12-01，是在所有结果已知之后做出的，原因是作者决定把项目集中到种树选址上。A3 没有修改任何假设、判定规则或结果，也没有把它写成实验开始前的设计。
 
-- 页面上的 “AI” 只出现在课程名 AI for Urban Sustainability 中（封面和页脚）。演讲稿中不再出现 “AI”，改用 machine learning / deep learning / the model。
-- 已替换的说法：Research Framework，U-Net / LightGBM，Model-estimated Cooling，Estimated Cooling Potential，Model-targeted Strategy，Model-targeted (All Residents / 65+ / Poverty)。
-- 颜色语义：绿色 = 树冠与规划建议；橙色 = 热；蓝色 = 模型估计与 Model-targeted 策略；灰色 = 辅助信息。策略颜色与报告图一致。
+## 4. 是否重新运行了实验？
 
-## 4. 科学严谨性检查
+没有重新运行实验，也没有重新训练模型。做过的计算只有以下几项：
+
+- **核对已保存结果。** 读取 run 3 导出的 `add200__*` 和 `eff200__*` 网格，重新计算七种确定性策略在 200 公顷下的 person-°C，与 `table_siting_strategies.csv` 完全一致（例如 Population × Heat 695,368.04，Model-targeted 662,042.64）。
+- **汇总并绘图。** 在此基础上按社区和人口普查区汇总，计算三种领先策略的空间重合度，并绘制地图。
+- **社区名称。** 来自 OpenDataPhilly 的 *open-geo-data* 费城社区边界（159 个多边形，从 GitHub 获取），只用于命名和汇总：每个网格按中心点归入所在社区。
+
+## 5. 新生成的真实选址地图
+
+| 文件 | 内容 |
+|---|---|
+| `fig08_recommended_locations` | Population × Heat，200 公顷：被选网格及新增树冠量、居民密度底图、估计降温（含溢出）、收益最高的 10 个社区 |
+| `fig09_leading_strategies` | 三种领先策略的选址地图，以及三者共同选中的 430 个网格 |
+| PPT 第 10 页和备用页 I | 以上地图的投影版本（字号 14 pt） |
+| GIS 图层 | `recommended_cells_population_x_heat_200ha.gpkg`（1,005 个网格，字段含社区、普查区、新增树冠、降温、收益、各策略是否选中）、`leading_strategies_cells_200ha.gpkg` |
+| 表格 | 各策略的社区汇总表、Population × Heat 的普查区汇总表、被选网格特征表、策略重合度表 |
+
+主要结果：
+- Population × Heat 共选中 1,005 个网格，分布在 58 个社区和 124 个普查区。
+- 收益最高的 10 个社区获得 56 % 的收益，依次为 Lower Moyamensing、Cobbs Creek、Upper Kensington、Whitman、Rittenhouse、Hunting Park、West Passyunk、Olney、East Passyunk、Haddington。
+- 被选网格平均每公顷 159 名居民（全市平均 45），地表温度 44.0 °C（全市 39.7 °C），树冠覆盖 6 %（全市 19.5 %）。
+
+## 6. 修改了哪些文件
+
+**GitHub 仓库**（`Manching220/counterfactual-cooling`）
+
+| 文件 | 修改内容 |
+|---|---|
+| `README.md` | 新的定位、三个研究问题、关键结果 |
+| `docs/EXPERIMENT_PROTOCOL.md` | 新增修订 A3（A3.1–A3.4） |
+| `docs/RESEARCH_DESIGN.md` | 加入 A3 说明，原研究问题保留 |
+| `docs/RESULTS.md` | 新增 A3 一节（三个研究问题的结论与选址结果），原有各节不动 |
+| `docs/FINAL_VERSION.md` | 加入 A3 说明；最终研究版本 `b881a2d` 不变 |
+| `docs/RUN_LOG.md` | 记录本次地图生成（不是新的运行） |
+| `report/final_report.md`、`.docx`、`.pdf`、`.html` | 报告 v2，按新结构编写，共 29 页 |
+| `report/archive_v1/` | 旧版报告及其一致性检查 |
+| `final_visualization/` | v2 图件（主图 9 张、附录 4 张）、`data/v2/`、新的 GIS 图层与社区边界、`code/figure_notebook_v2.ipynb`、新的 `FIGURE_INVENTORY.md`；v1 图件移入 `figures/archive_v1/` |
+| `presentation/` | PPT v3、讲稿、提示卡、Q&A、本说明 |
+
+**交付文件**
+- `Final Presentation.pptx` / `.pdf`：正式页 11 页，备用页 9 页（A–I）。
+- `Slide Previews.zip`：20 页逐页预览图。
+- `Speaker Script and Notes`：时间表、连续英文讲稿（716 词，约 8:45），以及逐页的中英文稿、提示词、图表指向和过渡句。
+- `Cue Cards`：简化英文提示卡。
+- `QA Bank`：22 个问题，每题附简单英文回答和中文详细解释，覆盖要求的 17 个问题。
+- 报告 v2（PDF 和 DOCX）、新的选址地图。
+
+## 7. 一致性检查
 
 | 检查项 | 结果 |
 |---|---|
-| 所有数字与最终报告 / 结果表一致 | ✅ 自动提取 18 页及备注中的 249 个数值，逐一与 `final_report.md` 和 `outputs/final/*.csv` 比对。全部能找到原值，或是表中数值的四舍五入、千位换算（如第 9 页曲线 695.4 k）或符号写法（损失在表中存为正数）。 |
-| Model-targeted 被描述为启发式选址策略 | ✅ 第 8 页 “heuristic … not a global optimum”；答辩题 16 |
-| 排序评分与完整模型评价明确区分 | ✅ 第 8 页分为两个框；附录 E |
-| 不把模型估计说成因果效果 | ✅ 第 7、11 页；术语检索：没有 natural experiment、causal cooling effect、optimal、proven |
-| 准确解释 person-°C | ✅ 第 8 页（公式、比较指标、不是气温或个人热暴露）；答辩题 2 |
-| 预算是新增树冠面积 | ✅ 第 8 页约束和演讲稿 |
-| 公平比较的基准写清楚 | ✅ 第 10 页 “relative to Model-targeted (All Residents), 200 ha”；附录 F 表头 |
-| 保留敏感性分析中的例外 | ✅ 第 9 页和附录 E（无约束评价下 +0.6 %） |
-| 推荐区不说成最优或已经实地验证 | ✅ 第 11 页地图说明；附录 G |
-| 使用真实研究地图和图表 | ✅ 所有地图都由最终运行的网格数据渲染；新图：s05 缩略图、s08 三联图、s10 公平地图、s11 候选区地图 |
-| PPT 与演讲稿术语一致 | ✅ 演讲稿关键词取自页面文字；提示卡关键词与页面一致 |
-| 始终围绕核心问题 | ✅ 第 1、3、11 页和演讲稿首尾 |
-| 渲染 18 页并检查版面 | ✅ validate.py 通过；用 LibreOffice 渲染全部 18 页，修正了封面标题换行、第 5 页模块标题重叠、第 8 页地图与公式框重叠、第 10 页卡片标题换行、第 11 页图注被截断 |
+| 数字一致 | ✅ 从 PPT 20 页（含备注）和 Q&A 中自动提取 254 个数值，逐一与报告 v2、`outputs/final/*.csv` 和 `final_visualization/data/**/*.csv` 比对，全部吻合，或只是四舍五入 / 千位换算的差别 |
+| AI 术语 | ✅ 页面和讲稿中的 “AI” 只出现在课程名中；没有 natural experiment、optimal、causal cooling effect 等说法 |
+| 公平性内容 | ✅ PPT 和讲稿中已没有 65+、贫困人口、群体 Jaccard 等内容；报告中只保留在附录 D（明确标注为归档） |
+| LightGBM 说明 | ✅ 输入变量与代码 `M_COLS` 一致；输出为相对地表温度；人口不是输入；单调约束注明为研究者的假设；R² 的含义解释正确 |
+| 模型定向策略 | ✅ 页面上明确为研究者设计的启发式评分规则，不是训练出来的模型，不保证全局最优 |
+| 评分与评价分开 | ✅ 第 8 页分为评分框和评价框；所有策略使用同一完整模型 |
+| 例外结果 | ✅ +0.6 % 的例外写在报告第 5.7 节、备用页 G 和 Q&A 第 15 题 |
+| 推荐地图 | ✅ 收益最高的方案（Population × Heat）配有真实地图；模型定向地图只出现在比较图和报告附录中，并标明策略名称 |
+| 渲染检查 | ✅ `validate.py` 通过；用 LibreOffice 渲染了全部 20 页，修正了第 5 页标题断行、第 10 页图表标签被隐藏、备用页 C 和 D 的重叠 |
 
-## 5. 仍需你处理
+## 8. 现有研究的局限
 
-1. **姓名**：封面仍是 GitHub 用户名 “Manching220”，请在 PowerPoint 中替换成正式姓名。我没有你的正式姓名，因此没有自行填写。
-2. **在 PowerPoint 中检查**：版面检查用的是 LibreOffice 渲染。字体是 Arial，宽度一致，但仍建议用 PowerPoint 快速翻一遍。
-3. **字号**：正式页正文为 15–20 pt；第 8 页和第 11 页的说明文字、图例为 11–14 pt；第 8 页地图中的文字约 13 pt。为了在图表旁放下需要的解释，没有全部做到 20 pt。
-4. **报告本身未改**：本轮只修改演讲材料。`final_report` 的图 2（流程图中的 “AI models”）和图 8（“Model-targeted (AI)”）仍保留旧标签，这两张图都没有用在 PPT 中。如果需要，可以另外更新报告的术语。
+- 非因果研究设计。
+- 地表温度不等于空气温度或人体热暴露。
+- 各数据的年份不完全一致。
+- 历史验证与训练数据部分重叠。
+- 人口按建筑面积分配，存在不确定性。
+- 种植容量是简化假设。
+- 贪心排序不保证全局最优。
+- 树木需要多年才能长成，也没有做现场可行性调查。
+
+## 9. 需要你确认的事项
+
+1. **姓名**：封面和报告作者仍是 “Manching220”，请替换为正式姓名。
+2. **v1.0-final 标签**：仍需在 GitHub 网页上于提交 `b881a2d` 处创建（之前推送标签被拒绝）。
+3. **用 PowerPoint 复查**：版面是用 LibreOffice 渲染检查的，建议在 PowerPoint 中再翻一遍。
+4. **社区边界**：OpenDataPhilly 的社区边界不是官方行政区；如果课程要求官方的规划分区（Planning Districts），需要另外下载。
+5. **小号文字**：第 8 页地图中的文字约 13 pt，第 10 页地图中的编号约 12 pt，部分说明文字为 12–13 pt。正文为 14–21 pt，没有全部达到 20 pt。
