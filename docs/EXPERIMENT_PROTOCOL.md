@@ -87,3 +87,23 @@ For every strategy (eight plus two equity variants) and every budget, the run re
 **H5 (efficiency–equity trade-off):** for the 65+ and poverty groups, compare person-°C under the group-targeted variant with that under model-targeted (all residents). A trade-off exists if the group-targeted variant gains more than 5 % for its group while losing more than 5 % for all residents. The 5 % threshold is declared here, before results.
 
 **A1.4 Reporting.** Benefits are also shown rescaled by the E3 factor (0.551 in run 1). Run 2 writes to `outputs/run2/` and does not overwrite run 1.
+
+### A2 — 2026-12-01: scientific-rigour review and final run (registered before run 3)
+
+Run 1 (`outputs/`) and run 2b (`outputs/run2/`) are not changed. A2 adds no new model or research module. It changes wording, adds robustness checks of existing results, and fixes the final reported version (run 3, `outputs/final/`).
+
+**A2.0 Terminology and scope.** The study is a *hypothetical intervention scenario analysis based on a predictive LST model*. Three things are kept apart: predictive accuracy (E1–E2, spatial CV), scenario plausibility (E3, historical observations), and causal identification (not achieved by this design). Renamed: "natural experiment" → *historical observational validation* (E3; files `table_historical_validation.csv`, `fig_historical_validation.png`; run 1 / 2b used `table_natural_experiment.csv`, `fig_natural_experiment.png`); "budget" → *additional canopy area budget* (hypothetical long-term canopy area, not money); siting output → *recommended planting locations* (not "optimal"); benefit → *population-weighted land surface cooling benefit*, unit person-°C = Σ cells estimated residents × max(0, model-estimated LST decrease). The E3 factor (0.551 in run 1) is an *illustrative sensitivity scenario* (column suffix "E3-scaled scenario"), not a validated causal correction. The E3 and H1–H5 decision rules are unchanged.
+
+**A2.1 CV robustness (E2).** Spatial CV of LightGBM-M with 2 km and 4 km blocks (settings fixed); nested spatial CV at 1 km (grid chosen inside each outer training fold) to measure the selection optimism; a monotone-free LightGBM-M as a diagnostic only (never used for scenarios). Output `table_cv_robustness.csv`. Reported, not used to change the model.
+
+**A2.2 E3 robustness.** (a) model-estimated slope from out-of-fold spatial-CV models; (b) slope of the monotone-free model and the share of cells where +10 pp own-cell canopy is predicted to warm; (c) observed slope without the ΔNDBI control; (d) 2 km and 4 km block-bootstrap CIs; (e) gain/loss-cell means net of the negative-control mean. Output `table_historical_validation_robustness.csv`.
+
+**A2.3 Planting cap** ∈ {0.1, 0.2, 0.3} at 200 ha for every strategy (was: hottest-first and model-targeted only), with Jaccard overlap of each strategy's cells against cap 0.2 and H4 per cap.
+
+**A2.4 Tie order.** Three further tie-break seeds (44, 45, 46) for every strategy and budget; H4 per seed. Output `table_sensitivity_tie_order.csv`, summary `table_h4_robustness.csv`.
+
+**A2.5 Evaluation model.** The 200 ha allocations re-evaluated with the monotone-free diagnostic model; strategy ranks compared. Output `table_sensitivity_eval_model.csv`.
+
+**Robustness rule.** A conclusion is called *robust* if its direction holds in every A2.3–A2.5 variation, *fragile* otherwise. H4 is reported per variation whatever the outcome.
+
+**Final version.** Run 3 writes to `run/outputs_final` → repository `outputs/final/`, with its manifest. It is the version the report uses; run 1 and run 2b stay as records. After run 3, no new model or experiment is added unless a critical error is found.

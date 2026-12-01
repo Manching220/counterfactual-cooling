@@ -3,9 +3,16 @@
 #
 # **AI for Urban Sustainability — Final Project**
 #
-# **Research question.** Under a fixed tree-planting budget, does siting new canopy by *model-predicted cooling × residents*
-# protect more (vulnerable) residents than siting by *where it is hottest now* or by the City's Heat Vulnerability Index —
-# and is the model's predicted cooling consistent with what actually happened where canopy changed in 2008–2018?
+# **Research question.** Under a fixed *additional canopy area budget*, does siting new canopy by *model-estimated land surface
+# cooling × residents* give a larger population-weighted land surface cooling benefit than siting by *where it is hottest now*,
+# by the City's Heat Vulnerability Index or by simple population rules — and how far do historical observations (canopy change
+# 2008–2018) support the size of the model-estimated cooling?
+#
+# **Scope of the claims.** This is a hypothetical intervention scenario analysis built on a predictive model of land surface
+# temperature (LST). It distinguishes (1) *predictive accuracy* — how well the model predicts LST (section 9);
+# (2) *scenario plausibility* — whether modelled cooling is in line with historical observations (section 10); and
+# (3) *causal identification* — whether added canopy truly causes the cooling, which this design **cannot** establish.
+# LST is not near-surface air temperature and not the heat people feel; benefits are model estimates for comparing scenarios.
 #
 # | step | what it does | course link |
 # |---|---|---|
@@ -13,9 +20,9 @@
 # | 3–6 | canopy 2008/2018, buildings, elevation, water, population, HVI | Labs 2–3 |
 # | 7 | **U-Net canopy segmentation** from NAIP, trained on the City's 2018 canopy, used to map present-day canopy | Lab 9 |
 # | 8–9 | **LST model**: linear baselines vs random forest vs LightGBM, spatial vs random CV, SHAP | Labs 6–7 |
-# | 10 | **Natural-experiment validation**: predicted vs observed temperature change where canopy changed 2008→2018, with a negative control | — |
-# | 11 | **Counterfactual cooling + budgeted siting**: 4 strategies vs random | — |
-# | 12 | **Sensitivity**: grid size, period transfer, planting cap, budget, population weighting | — |
+# | 10 | **Historical observational validation**: model-estimated vs observed LST change where canopy changed 2008→2018, with a negative control | — |
+# | 11 | **Hypothetical canopy scenarios + budgeted siting**: 8 strategies, 2 equity variants, random | — |
+# | 12 | **Sensitivity**: grid size, period transfer, planting cap, tie order, evaluation model, CV block size | — |
 # | 13 | maps and exports | — |
 #
 # Protocol: `docs/EXPERIMENT_PROTOCOL.md` in the repository — experiments E0–E5 below follow it; constants mirror `configs/study.json`.
@@ -65,7 +72,7 @@ try:
 except NameError:                             # plain-python run
     display = print
 CACHE = ROOT / "cache"
-OUT = Path(os.environ.get("COOLING_OUT", ROOT / "outputs"))   # run 2 sets COOLING_OUT so run-1 outputs are never overwritten
+OUT = Path(os.environ.get("COOLING_OUT", ROOT / "outputs"))   # later runs set COOLING_OUT so run-1 outputs are never overwritten
 for d in (CACHE, OUT, LOCAL): d.mkdir(parents=True, exist_ok=True)
 
 CRS = "EPSG:32618"              # UTM zone 18N, metres
@@ -687,8 +694,9 @@ print(XM.shape, "cells ×", len(M_COLS), "features")
 # Target: period-A relative LST (°C above / below the city median). Five-fold **spatial** CV with 1 km blocks
 # (cells of the same block never split between train and test) is the primary score; ordinary random CV is reported
 # alongside to show how much spatial leakage would inflate the score.
-# The LightGBM settings are chosen from a small grid by spatial CV; those CV scores are therefore slightly optimistic,
-# and the independent check is section 10.
+# The LightGBM settings are chosen from a small grid by spatial CV; those CV scores are therefore slightly optimistic.
+# Amendment A2.1 quantifies this with nested spatial CV and checks larger blocks (2 km, 4 km), because the 300 m / 700 m
+# context features can carry information across 1 km block edges. A monotone-free LightGBM is fitted only as a diagnostic.
 
 # %%
 from sklearn.model_selection import GroupKFold, KFold
@@ -696,11 +704,11 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 import lightgbm as lgb
 
-def lgbm(cols, **kw):
+def lgbm(cols, mono=True, **kw):
     params = dict(n_estimators=600, learning_rate=0.03, num_leaves=31, min_child_samples=40, subsample=0.8,
                   subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0, random_state=SEED, verbose=-1)
     params.update(kw)
-    params["monotone_constraints"] = [MONO.get(c, 0) for c in cols]
+    params["monotone_constraints"] = [MONO.get(c, 0) if mono else 0 for c in cols]   # mono=False only for diagnostics (A2)
     return lgb.LGBMRegressor(**params)
 
 def cv_score(make, X, y, splitter, groups=None):
@@ -734,8 +742,36 @@ for name, (mk, X) in models.items():
 cv_table = pd.DataFrame(rows_).round(3)
 cv_table.to_csv(OUT / "table_lst_model_cv.csv", index=False); display(cv_table)
 
-# final counterfactual model: LightGBM on M, fit on all period-A cells
+# final scenario model: LightGBM on M, fit on all period-A cells
 f_model = lgbm(M_COLS, **BEST_LGB).fit(XM, yA)
+
+# A2.1 robustness of the CV score (registered in amendment A2 before the final run)
+def block_ids(km):
+    return ((((rows * RES) // (km * 1000)) * 10_000 + (cols * RES) // (km * 1000)))[valid]
+cvr = []
+for km in (1, 2, 4):
+    g_ = block_ids(km); s_, _ = cv_score(lambda: lgbm(M_COLS, **BEST_LGB), XM, yA, gkf, g_)
+    cvr.append({"check": f"LightGBM M, spatial CV with {km} km blocks (settings fixed)", "blocks": int(np.unique(g_).size),
+                "R²": s_["R2"], "RMSE": s_["RMSE"], "note": ""})
+pred_n = np.zeros_like(yA); chosen = []
+for tr, te in gkf.split(XM, yA, groups):          # nested: settings chosen inside each outer training set only
+    inner_rmse = []
+    for g in grid:
+        p_in = np.zeros(len(tr))
+        for itr, ite in GroupKFold(5).split(XM[tr], yA[tr], groups[tr]):
+            p_in[ite] = lgbm(M_COLS, **g).fit(XM[tr][itr], yA[tr][itr]).predict(XM[tr][ite])
+        inner_rmse.append(np.sqrt(np.mean((p_in - yA[tr]) ** 2)))
+    g_best = grid[int(np.argmin(inner_rmse))]; chosen.append(f"{g_best['num_leaves']}/{g_best['min_child_samples']}")
+    pred_n[te] = lgbm(M_COLS, **g_best).fit(XM[tr], yA[tr]).predict(XM[te])
+res_n = pred_n - yA
+cvr.append({"check": "LightGBM M, nested spatial CV (1 km blocks; grid chosen inside each outer fold)", "blocks": int(np.unique(groups).size),
+            "R²": 1 - np.sum(res_n ** 2) / np.sum((yA - yA.mean()) ** 2), "RMSE": float(np.sqrt(np.mean(res_n ** 2))),
+            "note": "settings chosen (num_leaves/min_child_samples) per outer fold: " + ", ".join(chosen)})
+s_free, _ = cv_score(lambda: lgbm(M_COLS, mono=False, **BEST_LGB), XM, yA, gkf, groups)
+cvr.append({"check": "LightGBM M without monotone constraint (diagnostic), 1 km blocks", "blocks": int(np.unique(groups).size),
+            "R²": s_free["R2"], "RMSE": s_free["RMSE"], "note": "not used for scenarios"})
+cv_rob = pd.DataFrame(cvr).round(3); cv_rob.to_csv(OUT / "table_cv_robustness.csv", index=False); display(cv_rob)
+f_free = lgbm(M_COLS, mono=False, **BEST_LGB).fit(XM, yA)   # diagnostic model (A2.2, A2.5)
 
 # %%
 import shap
@@ -753,10 +789,16 @@ plt.figure(figsize=(6, 6)); plt.imshow(res_map, cmap="RdBu_r", norm=TwoSlopeNorm
 plt.title("Spatial-CV residual (pred − obs, °C)"); plt.axis("off"); plt.savefig(OUT / "fig_cv_residuals.png", dpi=130); plt.show()
 
 # %% [markdown]
-# ## 10. Natural-experiment validation (2008 → 2018)
+# ## 10. Historical observational validation (2008 → 2018)
 #
-# If the model's canopy effect is real, cells that **gained** canopy between 2008 and 2018 should have cooled
-# relative to the city, and cells that **lost** canopy should have warmed, by about the amount the model predicts.
+# A plausibility check of the scenario model, **not causal identification**: canopy change was not assigned at random.
+# If the model's canopy–LST relationship transfers over time, cells that **gained** canopy between 2008 and 2018 should have
+# cooled relative to the city, and cells that **lost** canopy should have warmed, by about the amount the model estimates.
+#
+# Limits of independence: the model is monotone in the three canopy features, so the *direction* of the predicted change
+# is fixed by construction and only its *size* is tested; the period-A (2018) end of the observed change is the model's
+# training target (period-B temperatures were never used). Amendment A2.2 adds an out-of-fold prediction, a monotone-free
+# diagnostic model and 2 km / 4 km block bootstraps.
 #
 # - Observed change: period-A relative LST − period-B relative LST (relative LST removes weather and most sensor bias).
 # - Predicted change: model(canopy 2018 features) − model(canopy 2008 features), all else held at 2018 values.
@@ -778,8 +820,9 @@ ok = np.isfinite(d_obs) & np.isfinite(d_ndbi)
 def ols(y, X):
     X1 = np.column_stack([np.ones(len(y)), X]); return np.linalg.lstsq(X1, y, rcond=None)[0]
 
-def boot(fn, n=1000):
-    ub = np.unique(groups[ok]); idx_by = {b: np.where(groups[ok] == b)[0] for b in ub}; out = []
+def boot(fn, n=1000, grp=None):
+    grp = groups if grp is None else grp
+    ub = np.unique(grp[ok]); idx_by = {b: np.where(grp[ok] == b)[0] for b in ub}; out = []
     for _ in range(n):
         pick = np.concatenate([idx_by[b] for b in rng.choice(ub, len(ub), replace=True)]); out.append(fn(pick))
     return np.percentile(out, [2.5, 97.5], axis=0)
@@ -793,7 +836,7 @@ r_pp = np.corrcoef(yp, yo)[0, 1]
 ctrl = np.abs(dc) < 0.01
 ne_table = pd.DataFrame([
     {"quantity": "observed ΔLST per +10 pp canopy (controls ΔNDBI)", "estimate": slope_obs, "95% CI": f"[{ci_obs[0]:.3f}, {ci_obs[1]:.3f}]"},
-    {"quantity": "model-predicted ΔLST per +10 pp canopy", "estimate": slope_pred, "95% CI": f"[{ci_pred[0]:.3f}, {ci_pred[1]:.3f}]"},
+    {"quantity": "model-estimated ΔLST per +10 pp canopy", "estimate": slope_pred, "95% CI": f"[{ci_pred[0]:.3f}, {ci_pred[1]:.3f}]"},
     {"quantity": "correlation(predicted Δ, observed Δ), all cells", "estimate": r_pp, "95% CI": ""},
     {"quantity": f"negative control: mean observed Δ where |Δcanopy|<1 pp (n={ctrl.sum()})", "estimate": yo[ctrl].mean(),
      "95% CI": f"± {1.96 * yo[ctrl].std() / np.sqrt(ctrl.sum()):.3f} (naive)"},
@@ -813,18 +856,48 @@ else:
 RESCALE = slope_obs / slope_pred if E3 == "partly consistent" else 1.0
 print("E3 judgement:", E3, "| rescale factor for siting benefits:", round(RESCALE, 3))
 ne_table.loc[len(ne_table)] = {"quantity": "E3 judgement (protocol rules)", "estimate": E3, "95% CI": f"rescale {RESCALE:.3f}"}
-ne_table.to_csv(OUT / "table_natural_experiment.csv", index=False); display(ne_table)
+ne_table.to_csv(OUT / "table_historical_validation.csv", index=False); display(ne_table)
+
+# A2.2 robustness of the historical comparison (registered before the final run)
+X08 = to_X(feat08, M_COLS)
+d_oof = np.full(len(yA), np.nan)
+for tr, te in gkf.split(XM, yA, groups):          # out-of-fold: neither end of the predicted change is in-sample
+    mm = lgbm(M_COLS, **BEST_LGB).fit(XM[tr], yA[tr]); d_oof[te] = mm.predict(XM[te]) - mm.predict(X08[te])
+ypo = d_oof[ok]
+d_free = (f_free.predict(XM) - f_free.predict(X08))[ok]
+f10 = dict(feat18); f10["canopy"] = np.minimum(can18 + 0.1, 1 - 1e-9)
+warm_free = float(np.mean(f_free.predict(to_X(f10, M_COLS)) - f_free.predict(XM) > 1e-6))
+fmt = lambda c: f"[{c[0]:.3f}, {c[1]:.3f}]"
+rob = [
+    {"check": "model-estimated slope, out-of-fold spatial-CV models", "estimate": ols(ypo, dc)[1] * 0.1,
+     "95% CI": fmt(boot(lambda i: ols(ypo[i], dc[i])[1] * 0.1))},
+    {"check": "model-estimated slope, monotone-free diagnostic model", "estimate": ols(d_free, dc)[1] * 0.1,
+     "95% CI": fmt(boot(lambda i: ols(d_free[i], dc[i])[1] * 0.1))},
+    {"check": "monotone-free model: share of cells where +10 pp own-cell canopy is predicted to warm", "estimate": warm_free, "95% CI": ""},
+    {"check": "observed slope without ΔNDBI control", "estimate": ols(yo, dc)[1] * 0.1, "95% CI": fmt(boot(lambda i: ols(yo[i], dc[i])[1] * 0.1))},
+]
+for km in (2, 4):
+    gk = block_ids(km)
+    rob.append({"check": f"observed slope, {km} km block bootstrap", "estimate": slope_obs,
+                "95% CI": fmt(boot(lambda i: ols(yo[i], np.column_stack([dc[i], dn[i]]))[1] * 0.1, grp=gk))})
+    rob.append({"check": f"model-estimated slope, {km} km block bootstrap", "estimate": slope_pred,
+                "95% CI": fmt(boot(lambda i: ols(yp[i], dc[i])[1] * 0.1, grp=gk))})
+rob.append({"check": "observed ΔLST in gain cells (≥5 pp) minus negative-control mean", "estimate": yo[dc >= .05].mean() - yo[ctrl].mean(), "95% CI": ""})
+rob.append({"check": "observed ΔLST in loss cells (≤−5 pp) minus negative-control mean", "estimate": yo[dc <= -.05].mean() - yo[ctrl].mean(), "95% CI": ""})
+rob.append({"check": "mean canopy change (pp) in gain / loss cells", "estimate": f"{100*dc[dc >= .05].mean():.1f} / {100*dc[dc <= -.05].mean():.1f}", "95% CI": ""})
+hv_rob = pd.DataFrame(rob); hv_rob["estimate"] = hv_rob.estimate.apply(lambda v: round(v, 3) if isinstance(v, float) else v)
+hv_rob.to_csv(OUT / "table_historical_validation_robustness.csv", index=False); display(hv_rob)
 
 bins = np.quantile(dc, np.linspace(0, 1, 11)); b = np.clip(np.digitize(dc, bins[1:-1]), 0, 9)
 bt = pd.DataFrame({"bin": b, "dc": dc, "obs": yo, "pred": yp}).groupby("bin").mean()
 plt.figure(figsize=(6, 4.5))
-plt.plot(bt.dc * 100, bt.obs, "o-", label="observed Δ relative LST"); plt.plot(bt.dc * 100, bt.pred, "s--", label="model-predicted Δ")
+plt.plot(bt.dc * 100, bt.obs, "o-", label="observed Δ relative LST"); plt.plot(bt.dc * 100, bt.pred, "s--", label="model-estimated Δ")
 plt.axhline(0, c="grey", lw=.8); plt.axvline(0, c="grey", lw=.8)
 plt.xlabel("canopy change 2008→2018 (percentage points)"); plt.ylabel("Δ relative LST (°C)"); plt.legend()
-plt.title("Natural experiment: deciles of canopy change"); plt.tight_layout(); plt.savefig(OUT / "fig_natural_experiment.png", dpi=130); plt.show()
+plt.title("Historical observational validation: deciles of canopy change"); plt.tight_layout(); plt.savefig(OUT / "fig_historical_validation.png", dpi=130); plt.show()
 
 # %% [markdown]
-# ## 11. Counterfactual cooling and budgeted siting
+# ## 11. Hypothetical canopy scenarios and budgeted siting (recommended planting locations)
 #
 # **Present-day baseline:** calibrated U-Net canopy for the latest NAIP year (section 7).
 # **Intervention:** cells are filled in rank order; each receives up to `min(DELTA_MAX, plantable)` extra canopy fraction
@@ -835,7 +908,12 @@ plt.title("Natural experiment: deciles of canopy change"); plt.tight_layout(); p
 # - *Ranking* uses the **local approximation**: the cooling in a cell when only its own canopy changes (context held fixed).
 # - *Evaluation* uses the **full model**: canopy actually allocated in every cell, 300 m / 700 m context recomputed (spill-over).
 #
-# Benefit = Σ cells residents × modelled surface cooling (person-°C), for all residents, residents 65+ and residents below poverty.
+# **Metric — population-weighted land surface cooling benefit (person-°C):** Σ over cells of estimated residents ×
+# max(0, model-estimated LST decrease), for all residents, residents 65+ and residents below poverty. It is a scenario
+# comparison index: LST ≠ air temperature ≠ felt heat, residents are dasymetric estimates, and the budget is a hypothetical
+# long-term *additional canopy area* (1 cell = 1 ha; a cell can gain at most DELTA_MAX × 1 ha), not money and not
+# canopy that could be planted or grown at once. Because the model is monotone in all canopy features, the estimated
+# change is never warming, so max(0, ·) only guards against rounding.
 #
 # Strategies (same candidates, budget, cap, population and evaluation):
 #
@@ -975,9 +1053,9 @@ for B in BUDGETS_HA:
                     "random p05 (all residents)": pooled["person-°C (all residents)"].quantile(.05),
                     "random p95 (all residents)": pooled["person-°C (all residents)"].quantile(.95)})
 siting = pd.DataFrame(results)
-if RESCALE != 1.0:   # E3 partly consistent: also report benefits rescaled to the observed effect
+if RESCALE != 1.0:   # E3 partly consistent: illustrative sensitivity scenario scaled to the historical slope (not a validated correction)
     for k in WEIGHTS:
-        siting[f"person-°C ({k}) rescaled"] = siting[f"person-°C ({k})"] * RESCALE
+        siting[f"person-°C ({k}) E3-scaled scenario"] = siting[f"person-°C ({k})"] * RESCALE
 siting = siting.round(4)
 siting.to_csv(OUT / "table_siting_strategies.csv", index=False); display(siting)
 rand_seed_tables.round(1).to_csv(OUT / "table_random_seeds.csv", index=False)
@@ -1050,8 +1128,8 @@ for n in names:
 rr = siting[siting.strategy.str.startswith("Random")].set_index("budget_ha")
 ax.fill_between(rr.index, rr["random p05 (all residents)"], rr["random p95 (all residents)"], color="grey", alpha=.25,
                 label="Random 5–95 % (5 seeds × 100)")
-ax.set_xlabel("new canopy budget (ha)"); ax.set_ylabel("person-°C of modelled surface cooling (all residents)")
-ax.legend(fontsize=7, ncol=2); ax.set_title("Benefit of each siting strategy (full evaluation)")
+ax.set_xlabel("additional canopy area budget (ha)"); ax.set_ylabel("population-weighted LST cooling benefit (person-°C, all residents)")
+ax.legend(fontsize=7, ncol=2); ax.set_title("Model-estimated benefit of each siting strategy (full evaluation)")
 plt.tight_layout(); plt.savefig(OUT / "fig_strategy_curves.png", dpi=130); plt.show()
 
 # small multiples of selected cells at 200 ha
@@ -1060,16 +1138,20 @@ for a in axes.ravel(): a.axis("off")
 for a, n in zip(axes.ravel(), names):
     a.imshow(np.where(valid, 1, np.nan), cmap="Greys", vmin=0, vmax=3)
     ys, xs = np.where(sel[n]); a.scatter(xs, ys, s=1.5, c="crimson"); a.set_title(n, fontsize=10)
-plt.suptitle(f"Selected cells at {B_OV} ha"); plt.tight_layout(); plt.savefig(OUT / "fig_strategy_maps_200ha.png", dpi=110); plt.show()
+plt.suptitle(f"Cells selected by each strategy, {B_OV} ha additional canopy area"); plt.tight_layout(); plt.savefig(OUT / "fig_strategy_maps_200ha.png", dpi=110); plt.show()
 
 # %% [markdown]
 # ## 12. Sensitivity analysis
 #
 # 1. **Grid size:** rebuild features and target at 200 m (2 × 2 aggregation) and re-run spatial CV and the natural-experiment slope.
 # 2. **Period transfer:** the period-A model predicts present-day (period C) relative LST from present-day canopy.
-# 3. **Planting cap:** DELTA_MAX ∈ {0.1, 0.2, 0.3}.
+# 3. **Planting cap:** DELTA_MAX ∈ {0.1, 0.2, 0.3}, every strategy at 200 ha, with the H4 comparison per cap (A2.3).
 # 4. **Who counts:** all residents vs 65+ vs below poverty (already in the section 11 table).
-# 5. **Ranking stability:** overlap of the model-targeted top cells across caps.
+# 5. **Ranking stability:** overlap of each strategy's selected cells across caps (A2.3).
+# 6. **Tie order:** three further seeds for the tie-break order, every strategy and budget, H4 per seed (A2.4).
+# 7. **Evaluation model:** the section 11 allocations at 200 ha re-evaluated with the monotone-free diagnostic model (A2.5).
+# 8. **E3-scaled scenario:** benefits × the historical/model slope ratio (section 11 tables); a linear rescaling, so it changes
+#    magnitudes but not the ranking of strategies.
 
 # %%
 sens = []
@@ -1105,18 +1187,58 @@ sens.append({"test": f"period transfer: A model → period C ({YEAR_NOW} canopy)
              "spatial RMSE": float(np.sqrt(np.mean((pC - yC[mC]) ** 2)))})
 sens_table = pd.DataFrame(sens).round(3); sens_table.to_csv(OUT / "table_sensitivity_model.csv", index=False); display(sens_table)
 
-# 3 & 5. planting cap
+def h4_verdict(d, col="person-°C (all residents)"):
+    d = d.set_index("strategy")[col]
+    return bool(d["Model-targeted"] > d["Population-first"] and d["Model-targeted"] > d["Population × heat"])
+
+# 3 & 5. planting cap (A2.3): every strategy at 200 ha
 cap_rows, tops = [], {}
 for dm in (0.1, 0.2, 0.3):
     sc = score_strategies(dmax=dm)
-    for name in ("Hottest first", "Model-targeted"):
+    for name in sc:
         add = choose(sc[name], 200, dmax=dm); eff, _ = full_effect(add)
-        cap_rows.append({"DELTA_MAX": dm, "strategy": name, "person-°C (all, 200 ha)": benefit(eff, pop),
-                         "canopy_added_ha": add.sum() * CELL_HA})
-        if name == "Model-targeted": tops[dm] = add > 0
-cap_table = pd.DataFrame(cap_rows).round(1)
-cap_table["overlap of model-targeted cells with DELTA_MAX=0.2"] = [round(jac(tops[r.DELTA_MAX], tops[0.2]), 2) if r.strategy == "Model-targeted" else "" for r in cap_table.itertuples()]
-cap_table.to_csv(OUT / "table_sensitivity_cap.csv", index=False); display(cap_table)
+        cap_rows.append({"DELTA_MAX": dm, "strategy": name, **{f"person-°C ({k})": benefit(eff, w) for k, w in WEIGHTS.items()},
+                         "canopy_added_ha": add.sum() * CELL_HA, "cells_treated": int((add > 0).sum())})
+        tops[(dm, name)] = add > 0
+cap_table = pd.DataFrame(cap_rows)
+cap_table["overlap (Jaccard) with own cells at DELTA_MAX=0.2"] = [jac(tops[(r.DELTA_MAX, r.strategy)], tops[(0.2, r.strategy)]) for r in cap_table.itertuples()]
+cap_table = cap_table.round(3); cap_table.to_csv(OUT / "table_sensitivity_cap.csv", index=False); display(cap_table)
+
+# 6. tie order (A2.4)
+TB_MAIN = TIEBREAK; tie_rows = []
+for ts in (2, 3, 4):
+    TIEBREAK = np.random.default_rng(SEED + ts).random((H, W))
+    for B in BUDGETS_HA:
+        for name, sc in scores.items():
+            add = choose(sc, B); eff, _ = full_effect(add)
+            tie_rows.append({"tie seed": SEED + ts, "budget_ha": B, "strategy": name,
+                             **{f"person-°C ({k})": benefit(eff, w) for k, w in WEIGHTS.items()},
+                             "overlap (Jaccard) with main tie order": jac(add > 0, allocs[(name, B)][0] > 0)})
+TIEBREAK = TB_MAIN
+tie_table = pd.DataFrame(tie_rows).round(3); tie_table.to_csv(OUT / "table_sensitivity_tie_order.csv", index=False)
+
+# H4 robustness summary over caps and tie seeds (main run included)
+h4r = [{"variation": "main run (cap 0.2, tie seed %d)" % (SEED + 1), "budget_ha": B,
+        "H4 supported": h4_verdict(siting[siting.budget_ha == B])} for B in BUDGETS_HA]
+h4r += [{"variation": f"cap {dm}", "budget_ha": 200, "H4 supported": h4_verdict(cap_table[cap_table.DELTA_MAX == dm])} for dm in (0.1, 0.2, 0.3)]
+h4r += [{"variation": f"tie seed {s_}", "budget_ha": B, "H4 supported": h4_verdict(tie_table[(tie_table["tie seed"] == s_) & (tie_table.budget_ha == B)])}
+        for s_ in tie_table["tie seed"].unique() for B in BUDGETS_HA]
+h4r = pd.DataFrame(h4r); h4r.to_csv(OUT / "table_h4_robustness.csv", index=False); display(h4r)
+
+# 7. evaluation model (A2.5): same 200 ha allocations, monotone-free model
+base_free = np.full((H, W), np.nan); base_free[valid] = f_free.predict(to_X(feat_now, M_COLS))
+em_rows = []
+for name in scores:
+    add, eff = allocs[(name, 200)]
+    pf = np.full((H, W), np.nan); pf[valid] = f_free.predict(to_X(make_features(can_now + add), M_COLS))
+    eff_f = np.where(valid, pf - base_free, 0.0)
+    em_rows.append({"strategy": name, "person-°C main model (all)": benefit(eff, pop),
+                    "person-°C monotone-free model (all)": benefit(eff_f, pop),
+                    "monotone-free: residents in cells with net warming": float(np.nansum(np.where(eff_f > 1e-6, pop, 0)))})
+em_table = pd.DataFrame(em_rows)
+em_table["rank main"] = em_table["person-°C main model (all)"].rank(ascending=False).astype(int)
+em_table["rank monotone-free"] = em_table["person-°C monotone-free model (all)"].rank(ascending=False).astype(int)
+em_table = em_table.round(1); em_table.to_csv(OUT / "table_sensitivity_eval_model.csv", index=False); display(em_table)
 
 # %% [markdown]
 # ## 13. Maps and exports
@@ -1129,11 +1251,11 @@ pot = np.where(valid, -local_effect(), np.nan)
 fig, ax = plt.subplots(2, 2, figsize=(13, 13))
 panels = [(np.where(valid, lst_now, np.nan), "Present-day summer LST (°C)", "inferno", None),
           (np.where(valid, can_now, np.nan), f"Canopy fraction {YEAR_NOW} (calibrated U-Net)", "Greens", None),
-          (pot, f"Local cooling if +{int(DELTA_MAX*100)} pp canopy (°C)", "Blues", None),
-          (np.where(valid, -eff_model, np.nan), f"Cooling from model-targeted {B_MAP} ha (°C)", "Blues", None)]
+          (pot, f"Model-estimated local LST cooling, +{int(DELTA_MAX*100)} pp canopy (°C)", "Blues", None),
+          (np.where(valid, -eff_model, np.nan), f"Model-estimated LST cooling, model-targeted {B_MAP} ha (°C)", "Blues", None)]
 for a, (arr, t, cm, nm) in zip(ax.ravel(), panels):
     im = a.imshow(arr, cmap=cm); a.set_title(t); a.axis("off"); plt.colorbar(im, ax=a, shrink=.7)
-ys, xs = np.where(sel_hot); ax[1, 1].scatter(xs, ys, s=2, c="red", label=f"hottest-first {B_MAP} ha")
+ys, xs = np.where(sel_hot); ax[1, 1].scatter(xs, ys, s=2, c="red", label=f"cells chosen by hottest-first, {B_MAP} ha")
 ax[1, 1].legend(loc="lower right", markerscale=4)
 plt.tight_layout(); plt.savefig(OUT / "fig_maps.png", dpi=130); plt.show()
 
@@ -1174,7 +1296,9 @@ summary = {
     "U-Net cell R² (calibrated, test blocks)": agree["calibrated R²"].iloc[0],
     "LST model spatial R² (LightGBM M) vs NDVI-only linear": (lgbM["spatial R²"], lin["spatial R²"]),
     "random-CV R² (leakage) for LightGBM M": lgbM["random-CV R²"],
-    "observed vs predicted ΔLST per +10 pp canopy": (round(slope_obs, 3), round(slope_pred, 3)),
+    "historical observed vs model-estimated ΔLST per +10 pp canopy": (round(slope_obs, 3), round(slope_pred, 3)),
+    "model-estimated slope, out-of-fold / monotone-free": tuple(hv_rob.estimate.iloc[:2]),
+    "spatial CV R² with 1 / 2 / 4 km blocks, nested 1 km": tuple(cv_rob["R²"].iloc[:4]),
     "negative-control mean Δ": round(yo[ctrl].mean(), 3),
     "E1 U-Net used for present canopy": bool(UNET_PASSES),
     "E3 judgement": E3,
@@ -1187,6 +1311,8 @@ summary = {
                                         hyp[hyp.comparison.str.startswith("verdict")].ratio.astype(bool))),
     "H5 trade-off at budgets (65+, poverty)": hyp[hyp.hypothesis == "H5"].groupby("budget_ha")["trade-off (>5% / >5%)"].apply(list).to_dict(),
     "all budgets respected": bool(compliance.budget_ok.all()),
+    "H4 supported in any robustness variation": bool(h4r["H4 supported"].any()),
+    "E3-scaled scenario factor (illustrative, not validated)": round(RESCALE, 3),
 }
 for k, v in summary.items(): print(f"{k}: {v}")
 json.dump({k: str(v) for k, v in summary.items()}, open(OUT / "key_numbers.json", "w"), indent=1)
