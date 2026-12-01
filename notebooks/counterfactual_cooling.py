@@ -1342,3 +1342,51 @@ manifest = {
 }
 json.dump(manifest, open(OUT / "manifest.json", "w"), indent=1)
 print("manifest written:", len(manifest["inputs"]), "inputs,", len(manifest["outputs"]), "outputs")
+
+# %% [markdown]
+# ## 16. Figure data export (presentation only; runs only when COOLING_FIGDATA=1)
+#
+# Saves the arrays behind the report figures (grids, out-of-fold predictions, SHAP values, historical-comparison cells,
+# representative U-Net test tiles, allocations) to `figure_data/`. It computes no new experiment and changes no result;
+# it runs after the manifest, and the manifest lists only files directly in the output folder.
+
+# %%
+if os.environ.get("COOLING_FIGDATA") == "1":
+    FD = OUT / "figure_data"; FD.mkdir(exist_ok=True)
+    # U-Net: per-test-tile metrics and representative examples (10th / 50th / 90th percentile of U-Net IoU)
+    model_u.eval(); tdf = tiles[tiles.split == "test"].reset_index(drop=True); probs = []
+    with torch.no_grad():
+        for i in range(0, len(tdf), 16):
+            xb = torch.from_numpy(np.stack([test_t[j][0] for j in range(i, min(i + 16, len(tdf)))])).to(dev)
+            probs.append(torch.sigmoid(model_u(xb))[:, 0].cpu().numpy())
+    probs = np.concatenate(probs); trow = []
+    for j, r in enumerate(tdf.itertuples()):
+        x, y = test_t[j]; yb = y > .5
+        trow.append({"tile": j, "r0": r.r0, "c0": r.c0, "label canopy share": float(yb.mean()),
+                     "IoU U-Net": float(seg_metrics(probs[j] > .5, yb)["IoU"]),
+                     "IoU NDVI": float(seg_metrics(ndvi_of(x) > best_thr, yb)["IoU"])})
+    tile_m = pd.DataFrame(trow); tile_m.to_csv(FD / "unet_test_tile_metrics.csv", index=False)
+    elig = tile_m[(tile_m["label canopy share"] > .05) & (tile_m["label canopy share"] < .6)].sort_values("IoU U-Net").reset_index(drop=True)
+    pick = [int(elig.tile.iloc[int(round(q * (len(elig) - 1)))]) for q in (0.1, 0.5, 0.9)]
+    np.savez_compressed(FD / "unet_examples.npz", tiles=np.array(pick), pct=np.array([10, 50, 90]), thr=best_thr,
+                        naip=np.stack([(test_t[j][0] * 255).round().astype("uint8") for j in pick]),
+                        label=np.stack([test_t[j][1] > .5 for j in pick]),
+                        ndvi_pred=np.stack([ndvi_of(test_t[j][0]) > best_thr for j in pick]),
+                        unet_prob=np.stack([probs[j].astype("float16") for j in pick]))
+    # 100 m grids
+    oof_grid = {}
+    for k, v in oof.items():
+        g_ = np.full((H, W), np.nan, "float32"); g_[valid] = v; oof_grid["oof__" + k] = g_
+    yA_grid = np.full((H, W), np.nan, "float32"); yA_grid[valid] = yA
+    al = {f"add200__{n}": allocs[(n, 200)][0].astype("float32") for n in scores}
+    ef = {f"eff200__{n}": allocs[(n, 200)][1].astype("float32") for n in scores}
+    np.savez_compressed(FD / "grids_100m.npz", transform=np.array(tuple(T100)[:6]), crs=CRS, valid=valid, in_city=in_city,
+                        tract_idx=tract_idx, lst_now=lst_now, lst_relA=LS["A_2018"]["lst_rel"], can_now=can_now,
+                        can18=can18, can08=can08, pop=pop, pop65=pop65, pop_pov=pop_pov, hvi=hvi_grid, bldg_frac=bldg_frac,
+                        water_frac=np.nan_to_num(water_frac), plantable=plantable(can_now), pot=pot, yA=yA_grid, **oof_grid, **al, **ef)
+    np.savez_compressed(FD / "shap_sample.npz", shap=sv, X=XM[sample], cols=np.array(M_COLS))
+    np.savez_compressed(FD / "historical_cells.npz", obs=yo, est=yp, est_oof=ypo, dcan=dc, dndbi=dn)
+    tracts[["GEOID", "pop", "pop65", "pov_rate", "geometry"]].to_file(FD / "tracts.gpkg", layer="tracts")
+    hvi[[HVI_FIELD, "geometry"]].to_file(FD / "tracts.gpkg", layer="hvi")
+    gpd.GeoDataFrame(geometry=[city], crs=CRS).to_file(FD / "tracts.gpkg", layer="city")
+    print("figure data written:", sorted(p.name for p in FD.iterdir()))
