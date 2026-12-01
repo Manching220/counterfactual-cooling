@@ -384,7 +384,8 @@ hvi = gpd.read_file(hvi_path).to_crs(CRS)
 num_cols = [c for c in hvi.columns if c != "geometry" and pd.api.types.is_numeric_dtype(hvi[c])]
 print("HVI numeric columns:", num_cols)
 if HVI_FIELD is None:
-    cands = [c for c in num_cols if any(k in c.lower() for k in ("hvi", "vuln", "index", "score"))]
+    cands = ([c for c in num_cols if "hvi" in c.lower()] or [c for c in num_cols if "vuln" in c.lower()]
+             or [c for c in num_cols if any(k in c.lower() for k in ("index", "score"))])
     HVI_FIELD = cands[0] if cands else num_cols[-1]
 print("HVI field used:", HVI_FIELD)
 hvi_grid = features.rasterize(((g, float(v)) for g, v in zip(hvi.geometry, hvi[HVI_FIELD]) if np.isfinite(v)),
@@ -429,7 +430,8 @@ print("NAIP years:", years, "-> train", YEAR_TRAIN, "now", YEAR_NOW)
 def naip_mosaic(year, decim=3):
     """Mosaic NAIP for `year` onto the 2 m grid as a (4, H2, W2) uint8 memmap cached in Drive."""
     name = f"naip_{year}_2m.npy"; path = big(name)
-    if path.exists():
+    done = CACHE / f"naip_{year}_2m.done"          # written only after the mosaic is complete
+    if path.exists() and done.exists():
         return np.load(path, mmap_mode="r")
     mm = np.lib.format.open_memmap(path, mode="w+", dtype="uint8", shape=(4, H2, W2))
     its = [i for i in naip_items if int(i.properties.get("naip:year", i.datetime.year)) == year]
@@ -452,7 +454,7 @@ def naip_mosaic(year, decim=3):
             cur[:, fill] = dst[:, fill]
             mm[:, r0:r1, c0:c1] = cur
         if k % 10 == 0: print(f"  NAIP {year}: {k + 1}/{len(its)}")
-    mm.flush(); del mm; big_done(name)
+    mm.flush(); del mm; big_done(name); done.write_text("complete")
     return np.load(path, mmap_mode="r")
 
 naip_train = naip_mosaic(YEAR_TRAIN)
