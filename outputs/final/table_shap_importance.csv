@@ -1,0 +1,10 @@
+feature,mean|SHAP| (°C)
+bldg_300m,1.586
+canopy_300m,1.406
+canopy,0.462
+canopy_700m,0.433
+elev,0.349
+bldg_frac,0.329
+water_dist,0.17
+bldg_height,0.139
+water_frac,0.037

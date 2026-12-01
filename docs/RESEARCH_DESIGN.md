@@ -8,7 +8,17 @@ Extreme heat is Philadelphia's deadliest natural hazard. The City's Heat Vulnera
 - **Who benefits.** A cell with no residents can be very hot.
 - **Spill-over.** Canopy cools its surroundings, not only its own cell.
 
-A heat map cannot answer this. A model of how canopy shapes temperature can, provided its counterfactual predictions are checked against reality.
+A heat map cannot answer this. A predictive model of how canopy relates to land surface temperature can be used to compare *hypothetical* canopy scenarios, provided its scenario estimates are checked against historical observations as far as the data allow.
+
+**Scope of the claims (amendment A2).** This is a hypothetical intervention scenario analysis built on a predictive LST model. Three questions are kept apart:
+
+| concept | question | evidence in this project |
+|---|---|---|
+| Predictive accuracy | Does the model predict LST well in places it has not seen? | spatial CV (E2, A2.1) |
+| Scenario plausibility | Is the model-estimated cooling in line with historical observations? | historical observational validation 2008→2018 (E3, A2.2) |
+| Causal identification | Does added canopy *cause* the cooling, and by how much? | **not established**: canopy change was not randomly assigned, and the design cannot rule out confounding |
+
+The benefits are model-estimated land surface cooling, not air temperature or felt heat, and are used to compare planning scenarios.
 
 ## 2. From the urban question to measurable quantities
 
@@ -17,20 +27,21 @@ A heat map cannot answer this. A model of how canopy shapes temperature can, pro
 | How hot is a place in summer? | median relative Landsat LST over clear June–August scenes | °C above / below the city median |
 | How much canopy is there? | canopy fraction of a 100 m cell: City layer for 2008/2018, U-Net for the present | 0–1 |
 | How much could be planted? | `min(cap, 1 − canopy − buildings − water)` | 0–1 of a 1 ha cell |
-| How much would planting cool? | model prediction with added canopy minus prediction without (context recomputed) | °C |
-| Who benefits? | Σ residents × cooling (all residents, 65+, below poverty) | person-°C |
-| Is the predicted effect real? | observed vs predicted Δ relative LST in cells whose canopy changed 2008→2018 | °C per +10 pp canopy |
+| How much might added canopy lower LST? | model-estimated cooling: prediction with added canopy minus prediction without (context recomputed) | °C of LST |
+| Who benefits? | population-weighted land surface cooling benefit: Σ estimated residents × max(0, model-estimated LST decrease) (all residents, 65+, below poverty) | person-°C |
+| How large a scenario? | additional canopy area budget: hypothetical long-term canopy area added, not money and not immediately achievable planting | ha |
+| Do historical observations support the size of the estimate? | observed vs model-estimated Δ relative LST in cells whose canopy changed 2008→2018 | °C per +10 pp canopy |
 
 ## 3. Research questions and hypotheses
 
 - **RQ1.** Do physical properties explain relative LST at 100 m under spatial CV?
   *H1:* LightGBM on manipulable features beats an NDVI-only linear model on spatial-CV RMSE. Random CV overstates R² relative to spatial CV.
-- **RQ2.** Is the model's cooling per +10 pp canopy consistent with the 2008→2018 natural experiment?
+- **RQ2.** Is the model-estimated cooling per +10 pp canopy consistent with historical observations of 2008→2018 canopy change (historical observational validation)?
   *H2:* the observed and predicted slopes have the same sign and overlapping 95 % block-bootstrap CIs, and cells with no canopy change show no systematic change (negative control).
-- **RQ3.** Does model-targeted siting deliver more person-°C than simple rules under the same budget?
+- **RQ3.** Does model-targeted siting give a larger population-weighted land surface cooling benefit (person-°C) than simple rules under the same additional canopy area budget?
   *H3:* model-targeted > hottest-first, HVI-first, canopy-gap-first and the random 95th percentile, at every budget, for all three beneficiary groups.
 
-Each hypothesis can fail. The protocol ([EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROTOCOL.md)) fixes how each one is judged before results exist.
+Amendment A1 added H4 (does the model add value beyond population rules?) and H5 (efficiency–equity trade-off); amendment A2 added robustness checks only. Each hypothesis can fail. The protocol ([EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROTOCOL.md)) fixes how each one is judged before results exist.
 
 ## 4. Why these methods
 
@@ -40,8 +51,8 @@ Each hypothesis can fail. The protocol ([EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROT
 | Non-linear LST response, interactions | LightGBM with monotone (non-warming) canopy constraint | Labs 6–7 | random forest, linear (kept as baselines) |
 | Honest accuracy on spatial data | 5-fold spatial CV, 1 km blocks | Lab 9 (spatial split) | random CV (reported to show leakage) |
 | Interpretation | SHAP | — | permutation importance |
-| Checking counterfactuals | natural experiment with a negative control and block bootstrap | — | none at this scale; a field campaign is out of scope |
-| Decision | greedy budgeted siting, evaluated with the full model including spill-over | Lab 2 (spatial analysis) | integer programming (similar result for a separable ranking) |
+| Checking scenario estimates | historical observational validation with a negative control and block bootstrap (plausibility, not causal identification) | — | quasi-experimental designs with matched controls, or a field campaign: out of scope |
+| Decision support | greedy budgeted siting (recommended planting locations), evaluated with the full model including spill-over | Lab 2 (spatial analysis) | integer programming (not used; the greedy ranking ignores clustering spill-over, see RESULTS) |
 
 ## 5. Scope
 
@@ -52,7 +63,7 @@ Each hypothesis can fail. The protocol ([EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROT
 
 ## 6. Expected outputs
 
-- Maps: present LST, present canopy, local cooling potential, and cooling from the model-targeted plan.
-- Tables: segmentation, LST model CV, natural experiment, siting strategies, sensitivity.
-- Priority cells (GeoPackage) and priority tracts (CSV) for a 200 ha plan.
+- Maps: present LST, present canopy, model-estimated local cooling potential, and model-estimated cooling from the model-targeted scenario.
+- Tables: segmentation, LST model CV, historical observational validation, siting strategies, sensitivity.
+- Recommended planting cells (GeoPackage) and tracts (CSV) for a 200 ha scenario.
 - A report, plus a run manifest with input/output hashes.

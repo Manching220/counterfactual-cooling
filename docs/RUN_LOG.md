@@ -45,3 +45,15 @@ Each run gets one dated entry: environment, what was checked (E0), choices made 
 - E0–E3 identical to run 1. All budget checks pass (exactly 50 / 100 / 200 / 400 ha; no plantable excess; canopy ≤ 1).
 - H3: supported at all budgets (unchanged). **H4: not supported at any budget.** H5: trade-off at every budget for both groups.
 - Small changes in the original strategies vs run 1 come from the budget correction (run 1 overshot by up to ~0.2 ha) and, for Canopy gap first and HVI first, from the new tie-break.
+
+### Run 3 (final version, amendment A2) — 2026-12-01, reported
+- Code 0f8e12f (A2 registered in the same commit before launch). Launcher `run3.bat` downloads the repository zip from GitHub, so the code run is the committed code: the downloaded `counterfactual_cooling.py` was 79,988 bytes, the same size as the commit. Output folder `run/outputs_final` → repository `outputs/final/`. Log `run8.log`. PIPELINE_EXIT 0. Manifest: 24 inputs, 36 outputs.
+- Duration about 15 min, 06:47–07:02 UTC. U-Net and data steps used the cache.
+- Every value shared with run 2b is identical (max absolute difference 0.0 in `table_siting_strategies.csv`). E0–E3 are identical to run 1. All budget checks pass.
+- New A2 outputs:
+  - `table_cv_robustness.csv`, `table_historical_validation_robustness.csv`;
+  - `table_sensitivity_tie_order.csv`, `table_h4_robustness.csv`, `table_sensitivity_eval_model.csv`;
+  - `table_sensitivity_cap.csv`, now extended to all strategies.
+- Renamed outputs: `table_natural_experiment.csv` → `table_historical_validation.csv`; `fig_natural_experiment.png` → `fig_historical_validation.png`. Benefit columns "rescaled" → "E3-scaled scenario".
+- H4 not supported in any of 19 robustness variations. Under the monotone-free evaluation model, model-targeted edges population-first by 0.6 % but still trails population × heat.
+- Documentation correction made at the same time: RESULTS (run 2b section) said the population rules deliver "2–17 % more" than model-targeted. The ratios give "model-targeted is 2–17 % lower" (equivalently, the rules deliver 2–20 % more). The text was reworded; no number changed.

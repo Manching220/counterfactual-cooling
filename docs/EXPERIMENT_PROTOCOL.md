@@ -22,7 +22,7 @@ This file is committed **before the first run**. Later changes are added as date
 - **Selection:** the LightGBM grid (num_leaves ∈ {15, 31, 63} × min_child_samples ∈ {20, 80}) is chosen by spatial-CV RMSE on M. These CV numbers are flagged as slightly optimistic.
 - **Judgement (H1):** supported if LightGBM-M's spatial RMSE is lower than the NDVI-only linear model's.
 
-## E3 — Natural experiment (RQ2)
+## E3 — Natural experiment (RQ2) — renamed *historical observational validation* in amendment A2
 
 - **Observed:** Δ relative LST = period A − period B per cell. **Predicted:** model(2018 canopy features) − model(2008 canopy features), all else at 2018 values.
 - **Estimates:** observed slope per +10 pp canopy from OLS of observed Δ on Δcanopy and ΔNDBI; predicted slope from OLS of predicted Δ on Δcanopy; 95 % CIs by 1 km block bootstrap (1,000 draws, seed 42). Also the correlation of predicted and observed Δ, and decile curves.

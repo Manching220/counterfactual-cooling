@@ -1,0 +1,20 @@
+variation,budget_ha,H4 supported
+"main run (cap 0.2, tie seed 43)",50,False
+"main run (cap 0.2, tie seed 43)",100,False
+"main run (cap 0.2, tie seed 43)",200,False
+"main run (cap 0.2, tie seed 43)",400,False
+cap 0.1,200,False
+cap 0.2,200,False
+cap 0.3,200,False
+tie seed 44,50,False
+tie seed 44,100,False
+tie seed 44,200,False
+tie seed 44,400,False
+tie seed 45,50,False
+tie seed 45,100,False
+tie seed 45,200,False
+tie seed 45,400,False
+tie seed 46,50,False
+tie seed 46,100,False
+tie seed 46,200,False
+tie seed 46,400,False

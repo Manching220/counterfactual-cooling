@@ -1,0 +1,6 @@
+check,blocks,R²,RMSE,note
+"LightGBM M, spatial CV with 1 km blocks (settings fixed)",422,0.862,1.659,
+"LightGBM M, spatial CV with 2 km blocks (settings fixed)",121,0.856,1.695,
+"LightGBM M, spatial CV with 4 km blocks (settings fixed)",39,0.847,1.745,
+"LightGBM M, nested spatial CV (1 km blocks; grid chosen inside each outer fold)",422,0.862,1.66,"settings chosen (num_leaves/min_child_samples) per outer fold: 31/20, 31/80, 31/20, 31/80, 31/20"
+"LightGBM M without monotone constraint (diagnostic), 1 km blocks",422,0.864,1.65,not used for scenarios

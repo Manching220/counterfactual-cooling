@@ -1,0 +1,10 @@
+strategy,person-°C main model (all),person-°C monotone-free model (all),monotone-free: residents in cells with net warming,rank main,rank monotone-free
+Hottest first,206475.0,197202.5,50731.0,7,7
+HVI first,268461.0,257201.8,11606.6,6,6
+Canopy gap first,112520.4,106379.9,75267.0,9,9
+Model-targeted,662042.6,587384.1,88251.0,3,2
+Population-first,688758.2,583667.6,40504.1,2,3
+Cooling-only,127763.0,120167.8,75227.2,8,8
+Population × heat,695368.0,614307.7,55689.7,1,1
+Model-targeted (65+),572208.5,495891.6,79187.3,4,5
+Model-targeted (poverty),568834.7,515408.3,62504.3,5,4

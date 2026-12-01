@@ -1,0 +1,2 @@
+cells,raw R²,raw MAE,calibrated R²,calibrated MAE
+test blocks,0.959,0.03,0.968,0.028

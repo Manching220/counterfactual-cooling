@@ -1,0 +1,10 @@
+strategy,candidate cells,distinct scores,cells sharing the most common score
+Hottest first,34789,34448,3
+HVI first,34789,10049,4314
+Canopy gap first,34789,2486,1602
+Model-targeted,34789,28843,5945
+Population-first,34789,29105,5303
+Cooling-only,34789,32890,907
+Population × heat,34789,29487,5303
+Model-targeted (65+),34789,28777,6011
+Model-targeted (poverty),34789,28783,6005

@@ -1,0 +1,12 @@
+check,estimate,95% CI
+"model-estimated slope, out-of-fold spatial-CV models",-0.654,"[-0.692, -0.614]"
+"model-estimated slope, monotone-free diagnostic model",-0.643,"[-0.685, -0.598]"
+monotone-free model: share of cells where +10 pp own-cell canopy is predicted to warm,0.04,
+observed slope without ΔNDBI control,-0.386,"[-0.452, -0.330]"
+"observed slope, 2 km block bootstrap",-0.359,"[-0.426, -0.221]"
+"model-estimated slope, 2 km block bootstrap",-0.652,"[-0.703, -0.603]"
+"observed slope, 4 km block bootstrap",-0.359,"[-0.428, -0.223]"
+"model-estimated slope, 4 km block bootstrap",-0.652,"[-0.720, -0.582]"
+observed ΔLST in gain cells (≥5 pp) minus negative-control mean,-0.13207035,
+observed ΔLST in loss cells (≤−5 pp) minus negative-control mean,0.5361046,
+mean canopy change (pp) in gain / loss cells,9.8 / -10.1,

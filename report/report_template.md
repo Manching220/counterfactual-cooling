@@ -7,20 +7,20 @@
 
 ## 1. Background and motivation
 
-Extreme heat is Philadelphia's deadliest natural hazard. The City's Heat Vulnerability Index and most urban-heat-island studies answer *where it is hot*. A planting programme needs a different answer: *where would new canopy cool the most people?* The same hectare of trees cools a dense rowhouse block differently from an industrial lot. It also cools a different number of residents, and some of the effect spills over into neighbouring blocks. This project turns the heat map into a counterfactual question and tests the answer against what actually happened where canopy changed in 2008–2018.
+Extreme heat is Philadelphia's deadliest natural hazard. The City's Heat Vulnerability Index and most urban-heat-island studies answer *where it is hot*. A planting programme needs a different answer: *where would new canopy cool the most people?* The same hectare of trees cools a dense rowhouse block differently from an industrial lot. It also cools a different number of residents, and some of the effect spills over into neighbouring blocks. This project uses a predictive model of land surface temperature to compare hypothetical canopy scenarios, and checks how far historical observations of canopy change in 2008–2018 support the size of the model-estimated cooling. It is a scenario analysis, not causal identification: it separates predictive accuracy (spatial CV), scenario plausibility (historical observations) and causal identification (not established).
 
 ## 2. Research questions
 
 - **RQ1 (model).** How well do canopy, buildings, water and terrain explain summer land surface temperature at 100 m, under spatial cross-validation and against simple baselines?
-- **RQ2 (validation).** Is the model's predicted cooling per unit of canopy consistent with the observed temperature change in cells that gained or lost canopy between 2008 and 2018?
-- **RQ3 (decision).** Under a fixed budget of new canopy, how much more person-°C of cooling does model-targeted siting deliver than siting by heat, by HVI, by canopy gap, or at random? How does this change for residents aged 65+ and residents below the poverty line?
+- **RQ2 (historical observational validation).** Is the model-estimated LST cooling per unit of canopy consistent with the observed LST change in cells that gained or lost canopy between 2008 and 2018?
+- **RQ3 (decision support).** Under a fixed additional canopy area budget, how does the population-weighted land surface cooling benefit (person-°C) of model-targeted siting compare with siting by heat, by HVI, by canopy gap, by population, or at random? How does this change for residents aged 65+ and residents below the poverty line? (H4 and H5 from amendment A1.)
 
 ## 3. Data
 
 | layer | source | use |
 |---|---|---|
 | Land surface temperature, NDVI, NDBI, MNDWI | Landsat Collection 2 Level-2 (Microsoft Planetary Computer), June–August; period B 2007–2011 (Landsat 5), period A 2016–2020 (Landsat 8), period C 2021–2024 (Landsat 8/9) | target, water mask, controls |
-| Tree canopy 2008 / 2018 | City of Philadelphia, PPR Tree Canopy change 2008–2018 (OpenDataPhilly) | features, U-Net labels, natural experiment |
+| Tree canopy 2008 / 2018 | City of Philadelphia, PPR Tree Canopy change 2008–2018 (OpenDataPhilly) | features, U-Net labels, historical observational validation |
 | Aerial imagery | NAIP (Planetary Computer), year nearest 2018 (____) and latest year (____) | U-Net canopy segmentation |
 | Buildings | Overture Maps buildings (footprint, height / floors) | building fraction and height |
 | Elevation | Copernicus DEM GLO-30 | terrain |
@@ -36,13 +36,13 @@ Extreme heat is Philadelphia's deadliest natural hazard. The City's Heat Vulnera
 
 **Canopy segmentation (U-Net).** A 4-level U-Net is trained on 2 m NAIP tiles (R, G, B, NIR), with the City's 2018 canopy as labels. Tiles are grouped into 4 km blocks and the blocks are split 70/15/15 into train/val/test. An NDVI threshold tuned on val is the baseline. U-Net cell fractions are calibrated to the City layer with isotonic regression on val cells, checked on test cells, and then applied to the latest NAIP year to map present-day canopy.
 
-**LST model.** Feature set M is designed for counterfactuals and contains only manipulable or fixed physical properties: canopy in the cell and within 300 m and 700 m, building fraction (cell and 300 m), building height, water fraction, distance to water, and elevation. Feature set S adds NDVI and NDBI and serves as an accuracy ceiling. Five models are compared: NDVI-only linear regression, linear regression on M, random forest on M, LightGBM on M with a monotone non-warming canopy constraint, and LightGBM on S. The primary score is 5-fold spatial CV with 1 km blocks; random CV is reported to show leakage. SHAP is used for interpretation.
+**LST model.** Feature set M is designed for scenario estimates and contains only manipulable or fixed physical properties: canopy in the cell and within 300 m and 700 m, building fraction (cell and 300 m), building height, water fraction, distance to water, and elevation. Feature set S adds NDVI and NDBI and serves as an accuracy ceiling. Five models are compared: NDVI-only linear regression, linear regression on M, random forest on M, LightGBM on M with a monotone non-warming canopy constraint, and LightGBM on S. The primary score is 5-fold spatial CV with 1 km blocks; random CV is reported to show leakage. SHAP is used for interpretation.
 
-**Natural experiment.** Observed Δ relative LST (A − B) is compared with the model-predicted Δ between the 2018 and 2008 canopy, with all else held at 2018 values. The observed slope controls for ΔNDBI. Confidence intervals come from a 1 km block bootstrap. Cells with less than 1 pp of canopy change serve as a negative control.
+**Historical observational validation.** Observed Δ relative LST (A − B) is compared with the model-estimated Δ between the 2018 and 2008 canopy, with all else held at 2018 values. The observed slope controls for ΔNDBI. Confidence intervals come from a 1 km block bootstrap. Cells with less than 1 pp of canopy change serve as a negative control. Because the model is monotone in canopy, only the size of the estimated change, not its direction, is tested; the period-A end is the training target (robustness checks in A2.2).
 
-**Counterfactual siting.** A treated cell receives `min(0.20, plantable)` additional canopy, where plantable = 1 − canopy − buildings − water. Context features are recomputed, so cooling spills over into neighbouring cells. Benefit is the sum over cells of residents × cooling (person-°C). Five strategies fill budgets of 50, 100, 200 and 400 ha: hottest first, HVI first, canopy gap first, model-targeted, and random (200 draws).
+**Hypothetical canopy scenarios and siting.** A treated cell receives up to `min(0.20, plantable)` additional canopy (the last cell only the remaining budget), where plantable = 1 − canopy − buildings − water. Context features are recomputed, so model-estimated cooling spills over into neighbouring cells. The population-weighted land surface cooling benefit is Σ cells estimated residents × max(0, model-estimated LST decrease) (person-°C), a scenario comparison index. Additional canopy area budgets of 50, 100, 200 and 400 ha are hypothetical long-term canopy expansion, not money. Strategies: hottest first, HVI first, canopy gap first, model-targeted, population-first, cooling-only, population × heat, two equity variants, and random (5 seeds × 100).
 
-**Sensitivity.** Grid size (200 m), period transfer (A → C), planting cap (0.1/0.2/0.3), beneficiary group, and the stability of the selected cells.
+**Sensitivity.** Grid size (200 m), period transfer (A → C), planting cap (0.1/0.2/0.3, all strategies), tie order, evaluation model (monotone-free), CV block size (1/2/4 km, nested), beneficiary group, the E3-scaled scenario, and the stability of the selected cells.
 
 ## 5. Results
 
@@ -62,21 +62,21 @@ Cell-level agreement with the City canopy on test blocks: R² ____ (calibrated),
 | Linear: NDVI only | ____ | ____ | ____ |
 | Linear: M | ____ | ____ | ____ |
 | Random forest: M | ____ | ____ | ____ |
-| LightGBM: M (used for counterfactuals) | ____ | ____ | ____ |
+| LightGBM: M (used for scenarios) | ____ | ____ | ____ |
 | LightGBM: S | ____ | ____ | ____ |
 
 *Interpret: the gain over the NDVI baseline; the gap between random and spatial CV; the top SHAP drivers; the role of the 300/700 m canopy context.*
 
-### 5.3 Natural experiment (`table_natural_experiment.csv`, `fig_natural_experiment.png`)
+### 5.3 Historical observational validation (`table_historical_validation.csv`, `fig_historical_validation.png`)
 
 | quantity | estimate | 95 % CI |
 |---|---:|---|
 | observed ΔLST per +10 pp canopy | ____ | ____ |
-| predicted ΔLST per +10 pp canopy | ____ | ____ |
+| model-estimated ΔLST per +10 pp canopy | ____ | ____ |
 | correlation(predicted, observed) | ____ | |
 | negative control (|Δcanopy| < 1 pp) | ____ | ____ |
 
-*Interpret: do the two slopes agree (overlapping CIs)? Is the negative control near zero? If the model over- or under-states cooling, scale the siting benefits accordingly and say so.*
+*Interpret: do the two slopes agree (overlapping CIs)? Is the negative control near zero? The E3-scaled benefits are an illustrative sensitivity scenario, not a validated correction.*
 
 ### 5.4 Siting strategies (`table_siting_strategies.csv`, `fig_strategy_curves.png`, `fig_maps.png`)
 
@@ -97,7 +97,7 @@ Cell-level agreement with the City canopy on test blocks: R² ____ (calibrated),
 ## 6. Limitations
 
 - **LST is not air temperature or felt heat.** Surface temperature overstates differences between roofs and pavement compared with the air temperature people breathe. Results rank where cooling is largest on the surface.
-- **Counterfactual ≠ causal.** The model learns associations across space. The natural experiment is the check, but canopy change is not random: gains may coincide with redevelopment, which ΔNDBI only partly controls.
+- **Scenario estimate ≠ causal effect.** The model learns associations across space. The historical observational validation checks plausibility, but canopy change is not random: gains may coincide with redevelopment, which ΔNDBI only partly controls.
 - **Sensor and date mismatch.** Landsat 5 vs 8 and scene dates differ between periods; relative LST reduces but does not remove this.
 - **U-Net canopy.** Leaf-on dates, shadows and NAIP year differences affect present-day canopy. Calibration is fitted to 2018 and assumed stable.
 - **Plantable space** is approximated from canopy, buildings and water. It ignores roads, utilities, soil and ownership; the 0.20 cap is a declared scenario parameter.
