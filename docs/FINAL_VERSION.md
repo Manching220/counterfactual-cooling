@@ -6,7 +6,7 @@ This file records the version that the report and presentation use. After it, no
 
 | item | value |
 |---|---|
-| Git tag | `v1.0-final` |
+| Frozen commit | `b881a2d` (main). Git tag `v1.0-final` was created locally but could not be pushed from this session (push of tags refused); create it on GitHub at this commit |
 | Code commit of the final run | `0f8e12f` (protocol amendment A2 registered in the same commit, before the run) |
 | Pipeline source | `notebooks/counterfactual_cooling.py` (sha256 `98b00d3ae4d8917d41b1e9d85966e229fbe8f59f26d9ebdb3f3fa2e4cdfbbb83`); `.ipynb` generated from it |
 | Final run | run 3, 2026-12-01, local Windows 11, RTX 3060 Laptop GPU; PIPELINE_EXIT 0 |

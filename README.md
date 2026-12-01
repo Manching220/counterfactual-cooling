@@ -16,7 +16,7 @@ Most urban-heat studies answer *where it is hot*. A planting programme also asks
 
 LST is not air temperature or felt heat. Person-°C (Σ estimated residents × max(0, model-estimated LST decrease)) is an index for comparing scenarios. The budget is hypothetical long-term canopy area, not money.
 
-**Final research version:** tag `v1.0-final`, outputs in [outputs/final/](outputs/final/), record in [docs/FINAL_VERSION.md](docs/FINAL_VERSION.md).
+**Final research version:** commit `b881a2d` (tag `v1.0-final`), outputs in [outputs/final/](outputs/final/), record in [docs/FINAL_VERSION.md](docs/FINAL_VERSION.md).
 
 *AI for Urban Sustainability (University of Pennsylvania), final project.*
 
