@@ -1,0 +1,30 @@
+# Data specification
+
+All sources are public. Retrieval dates and file hashes are recorded in `outputs/manifest.json` after each run.
+
+| id | layer | source | version / period | resolution | processing | role |
+|---|---|---|---|---|---|---|
+| D1 | Study area | US Census cartographic boundary, PA tracts (`cb_2022_42_tract_500k`), county 101 | 2022 | vector | union of tracts with land area > 0, UTM 18N (EPSG:32618) | boundary, tract join |
+| D2 | Surface temperature, reflectance | Landsat Collection 2 Level-2 via Microsoft Planetary Computer (`landsat-c2-l2`) | B: 2007–11 (Landsat 5); A: 2016–20 (Landsat 8); C: 2021–24 (Landsat 8/9); June–Aug | 30 m (thermal acquired at 100/120 m) | QA mask (fill, dilated cloud, cirrus, cloud, shadow); scenes kept if ≥ 70 % clear land; ST → °C; relative LST = pixel − scene city median; per-pixel median composite; averaged to 100 m | target, NDVI/NDBI, water mask |
+| D3 | Tree canopy change | City of Philadelphia, PPR Tree Canopy, 2008–2018 change layer (OpenDataPhilly) | 2008, 2018 | vector (from 3-inch imagery + LiDAR) | classes no change / gain / loss rasterised at 2 m; 2008 = no change + loss; 2018 = no change + gain; cell fractions | features, U-Net labels, natural experiment |
+| D4 | Aerial imagery | NAIP via Planetary Computer (`naip`) | year closest to 2018 (training); latest year (present) | 0.6 m → 2 m (area average) | R, G, B, NIR mosaic on the 2 m grid | U-Net input |
+| D5 | Buildings | Overture Maps `building` theme | release at download | vector | footprint fraction (2 m rasterisation); height = `height` or 3.5 m × `num_floors`; area-weighted mean per cell; missing → city median + flag | features, dasymetric weights |
+| D6 | Elevation | Copernicus DEM GLO-30 (`cop-dem-glo-30`) | — | 30 m | averaged to 100 m | feature |
+| D7 | Population | ACS 2018–2022 5-year, tracts (Census API) | 2022 | tract | total (B01003), 65+ (B01001 male 20–25, female 44–49), poverty rate (B17001); spread to cells by building footprint area, by land area if a tract has no buildings | beneficiaries |
+| D8 | Heat Vulnerability Index | City of Philadelphia, HVI by census tract (OpenDataPhilly) | 2019 | tract | rasterised to 100 m; field detected by name (override `HVI_FIELD`) | comparison strategy |
+
+## Grid
+
+- 100 m analysis grid, origin snapped to multiples of 100 m in EPSG:32618, covering the city bounds.
+- 2 m fine grid with the same origin (50 × 50 fine pixels per cell).
+
+## Analysis mask
+
+A cell is analysed if it is inside the city, has valid relative LST in periods A and B, is less than 50 % water, and has all features defined.
+
+## Known data issues to check on the first run
+
+- **D3 class field:** detected automatically by values containing "gain" and "loss". Set `CLASS_FIELD` if detection fails.
+- **D8 index field:** detected by name. Set `HVI_FIELD` if the wrong column is picked, and record the choice in RUN_LOG.md.
+- **D5 heights:** Overture height coverage varies. The share of buildings with a known height is printed and goes into RUN_LOG.md.
+- **D2 Landsat 5 vs 8:** different sensors. The relative LST reduces this; the residual is discussed in the limitations.
