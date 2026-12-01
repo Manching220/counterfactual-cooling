@@ -20,14 +20,22 @@
 #
 # Protocol: `docs/EXPERIMENT_PROTOCOL.md` in the repository — experiments E0–E5 below follow it; constants mirror `configs/study.json`.
 #
-# **Run:** *Runtime → Change runtime type → T4 GPU*, then *Run all*. Every expensive step is cached in Google Drive,
+# **Run in Colab:** *Runtime → Change runtime type → T4 GPU*, then *Run all*.
+# **Run locally:** create the `cooling` environment (README), then run the notebook or `scripts/run_pipeline.py`;
+# data go to `~/counterfactual_cooling/run` (override with the `COOLING_ROOT` environment variable). Every expensive step is cached in Google Drive,
 # so after a disconnect, re-running skips finished steps. First full run: roughly 1.5–3 h (mostly downloads and U-Net).
 
 # %% [markdown]
 # ## 0. Setup
 
 # %%
-!pip -q install rasterio odc-stac pystac-client planetary-computer lightgbm shap overturemaps pyogrio
+# Colab: install the extra packages. Locally, create the environment from requirements.txt instead (see README).
+import sys
+IN_COLAB = "google.colab" in sys.modules
+if IN_COLAB:
+    import subprocess as _sp
+    _sp.run([sys.executable, "-m", "pip", "-q", "install", "rasterio", "odc-stac", "pystac-client", "planetary-computer",
+             "lightgbm", "shap", "overturemaps", "pyogrio"], check=True)
 
 # %%
 import os, io, json, math, time, zipfile, subprocess, warnings
@@ -44,12 +52,19 @@ from shapely.geometry import box
 import pystac_client, planetary_computer as pc, odc.stac
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
-from google.colab import drive
-drive.mount("/content/drive")
-
-ROOT = Path("/content/drive/MyDrive/counterfactual_cooling")
+if IN_COLAB:
+    from google.colab import drive
+    drive.mount("/content/drive")
+    ROOT = Path("/content/drive/MyDrive/counterfactual_cooling")
+    LOCAL = Path("/content/local_cache")      # large memory-mapped arrays live on the local disk, copied to Drive
+else:
+    ROOT = Path(os.environ.get("COOLING_ROOT", Path.home() / "counterfactual_cooling" / "run"))
+    LOCAL = ROOT / "cache"                    # local run: one disk, no copy needed
+try:
+    display
+except NameError:                             # plain-python run
+    display = print
 CACHE, OUT = ROOT / "cache", ROOT / "outputs"
-LOCAL = Path("/content/local_cache")          # large memory-mapped arrays live on the local disk, copied to Drive
 for d in (CACHE, OUT, LOCAL): d.mkdir(parents=True, exist_ok=True)
 
 CRS = "EPSG:32618"              # UTM zone 18N, metres
@@ -83,7 +98,8 @@ def big(name):
     return local
 
 def big_done(name):
-    shutil.copy(LOCAL / name, CACHE / name)
+    if (LOCAL / name).resolve() != (CACHE / name).resolve():
+        shutil.copy(LOCAL / name, CACHE / name)
 
 print("GPU available:", __import__("torch").cuda.is_available())
 
@@ -270,7 +286,8 @@ print("city canopy 2008: %.1f%%   2018: %.1f%%" % (100 * can08[in_city].mean(), 
 bfile = cached("overture_buildings.parquet")
 if not bfile.exists():
     w, s, e, n = BBOX_LL
-    subprocess.run(["overturemaps", "download", f"--bbox={w},{s},{e},{n}", "-f", "geoparquet", "--type=building",
+    exe = shutil.which("overturemaps") or str(Path(sys.executable).parent / ("Scripts/overturemaps.exe" if os.name == "nt" else "overturemaps"))
+    subprocess.run([exe, "download", f"--bbox={w},{s},{e},{n}", "-f", "geoparquet", "--type=building",
                     "-o", str(bfile)], check=True)
 
 bfrac_path, bh_path = cached("bldg_frac_100m.npy"), cached("bldg_h_100m.npy")

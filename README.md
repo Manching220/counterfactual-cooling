@@ -70,3 +70,15 @@ outputs/   tables, figures and the run manifest copied back from Drive after a r
 3. **Baselines and nulls everywhere.** NDVI threshold vs U-Net, NDVI-only linear model vs LightGBM, and four simple siting rules plus 200 random draws vs model-targeted siting.
 4. **Declared constants.** Every parameter (grid size, planting cap, budgets, clear-scene threshold) is in `configs/study.json` with its reason, and is varied in the sensitivity analysis.
 5. **Negative results are kept.** If the natural experiment disagrees with the model, that is reported and the siting benefits are qualified, not tuned away.
+
+## Run locally (Windows / macOS / Linux, NVIDIA GPU recommended)
+
+```bash
+conda create -n cooling -c conda-forge python=3.11 geopandas rasterio pyogrio odc-stac pystac-client planetary-computer lightgbm shap scikit-learn scipy matplotlib ipykernel requests pyarrow
+conda activate cooling
+pip install torch --index-url https://download.pytorch.org/whl/cu124   # or the CPU build
+pip install overturemaps
+python -u scripts/run_pipeline.py > run.log 2>&1
+```
+
+Data and outputs go to `~/counterfactual_cooling/run` (set `COOLING_ROOT` to change it).
