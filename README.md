@@ -46,7 +46,7 @@ Numbers in this README are added only after a full run, together with the run ma
 Open the notebook in Colab directly from GitHub:
 
 ```
-https://colab.research.google.com/github/<github-user>/counterfactual-cooling/blob/main/notebooks/counterfactual_cooling.ipynb
+https://colab.research.google.com/github/Manching220/counterfactual-cooling/blob/main/notebooks/counterfactual_cooling.ipynb
 ```
 
 Then choose *Runtime → Change runtime type → T4 GPU* and *Run all*. All data are public and are downloaded by the notebook. Intermediate results are cached in Google Drive (`MyDrive/counterfactual_cooling/`), so a re-run skips finished steps. A first run takes roughly 1.5–3 hours, mostly for the NAIP downloads and U-Net training.
