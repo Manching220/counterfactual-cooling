@@ -177,7 +177,7 @@ def landsat_items(period):
 
 
 def landsat_composite(period):
-    path = cached(f"landsat_{period['name']}.npz")
+    path = cached(f"landsat_v2_{period['name']}.npz")
     if path.exists():
         return dict(np.load(path, allow_pickle=True))
     items = landsat_items(period)
@@ -198,14 +198,15 @@ def landsat_composite(period):
               for b in ("red", "green", "nir08", "swir16")}
         nd = lambda a, b: (a - b) / (a + b + 1e-6)
         mn = nd(sr["green"], sr["swir16"])
-        land = city30 & (mn < 0)
-        frac = np.isfinite(lst[land]).mean() if land.any() else 0
+        # clear share over ALL city pixels (a cloudy pixel has no reflectance, so it cannot be judged land or water)
+        frac = np.isfinite(lst[city30]).mean()
         if frac < MIN_CLEAR:
             continue
-        lst_abs.append(lst); lst_rel.append(lst - np.nanmedian(lst[land]))
+        land_clear = city30 & np.isfinite(lst) & (mn < 0)
+        lst_abs.append(lst); lst_rel.append(lst - np.nanmedian(lst[land_clear]))
         ndvi.append(nd(sr["nir08"], sr["red"])); ndbi.append(nd(sr["swir16"], sr["nir08"])); mndwi.append(mn)
         dates.append(str(ds.time.values[t])[:10])
-    print(period["name"], "scenes kept:", len(dates), dates)
+    print(period["name"], "scenes kept:", len(dates), "of", ds.sizes["time"], dates)
     med = lambda L: np.nanmedian(np.stack(L), axis=0).astype("float32")
     out = {"lst_abs": med(lst_abs), "lst_rel": med(lst_rel), "ndvi": med(ndvi), "ndbi": med(ndbi), "mndwi": med(mndwi),
            "n_clear": np.isfinite(np.stack(lst_abs)).sum(axis=0).astype("int16"),
@@ -257,7 +258,7 @@ if not canopy_cls_path.exists():
     print(cc.columns.tolist(), len(cc))
     if CLASS_FIELD is None:
         for col in cc.columns:
-            if cc[col].dtype == object:
+            if col != "geometry" and not pd.api.types.is_numeric_dtype(cc[col]):
                 vals = " ".join(map(str, cc[col].dropna().unique()[:20])).lower()
                 if "gain" in vals and "loss" in vals:
                     CLASS_FIELD = col; break
