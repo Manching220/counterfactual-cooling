@@ -327,15 +327,18 @@ elev = to_grid(dem["data"].isel(time=0).values.astype("float32"), dem.odc.geobox
 # tracts with no buildings are spread by land area.
 
 # %%
-acs_path = cached("acs_tracts.csv")
 CENSUS_API_KEY = os.environ.get("CENSUS_API_KEY", "")
+acs_path = cached("acs_tracts_api.csv" if CENSUS_API_KEY else "acs_tracts_svi.csv")   # one cache per source
 if not acs_path.exists():
     if CENSUS_API_KEY:      # ACS 5-year via the Census API (a free key is now required)
         old = [f"B01001_{i:03d}E" for i in list(range(20, 26)) + list(range(44, 50))]
         var = ["B01003_001E", "B17001_001E", "B17001_002E"] + old
         url = ("https://api.census.gov/data/2022/acs/acs5?get=" + ",".join(var) +
                "&for=tract:*&in=state:42%20county:101&key=" + CENSUS_API_KEY)
-        js = requests.get(url, timeout=120).json()
+        resp = requests.get(url, timeout=120)
+        if not resp.text.strip().startswith("["):
+            raise RuntimeError("Census API did not return data (key not activated or invalid?): " + resp.text[:200])
+        js = resp.json()
         acs = pd.DataFrame(js[1:], columns=js[0])
         for v in var: acs[v] = pd.to_numeric(acs[v], errors="coerce").clip(lower=0)
         acs["GEOID"] = acs.state + acs.county + acs.tract
