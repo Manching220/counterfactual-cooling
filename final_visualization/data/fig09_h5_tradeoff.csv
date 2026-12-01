@@ -1,0 +1,9 @@
+hypothesis,budget_ha,comparison,model-targeted,other,ratio,group gain,all-resident loss,trade-off (>5% / >5%)
+H5,50,Model-targeted (65+) vs Model-targeted (all),22213.8372,34281.8567,1.5433,0.5433,0.1092,True
+H5,50,Model-targeted (poverty) vs Model-targeted (all),52341.9416,82613.8572,1.5783,0.5783,0.0547,True
+H5,100,Model-targeted (65+) vs Model-targeted (all),43569.76,60738.9314,1.3941,0.3941,0.1199,True
+H5,100,Model-targeted (poverty) vs Model-targeted (all),97518.5438,140461.9261,1.4404,0.4404,0.1357,True
+H5,200,Model-targeted (65+) vs Model-targeted (all),81588.3876,103761.5363,1.2718,0.2718,0.1357,True
+H5,200,Model-targeted (poverty) vs Model-targeted (all),178675.1982,236868.6716,1.3257,0.3257,0.1408,True
+H5,400,Model-targeted (65+) vs Model-targeted (all),144481.0659,171621.247,1.1878,0.1878,0.1243,True
+H5,400,Model-targeted (poverty) vs Model-targeted (all),309067.0914,389157.5761,1.2591,0.2591,0.1153,True

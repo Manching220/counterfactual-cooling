@@ -1,0 +1,11 @@
+model,spatial RMSE,spatial MAE,spatial R²,random-CV R²,table,check,blocks,R²,RMSE,note
+Linear: NDVI only,2.441,1.826,0.701,0.703,lst_model_cv,,,,,
+Linear: M features,1.99,1.44,0.801,0.805,lst_model_cv,,,,,
+Random forest: M,1.679,1.182,0.859,0.88,lst_model_cv,,,,,
+LightGBM: M (monotone canopy),1.659,1.18,0.862,0.878,lst_model_cv,,,,,
+"LightGBM: S (+NDVI, NDBI)",1.395,1.009,0.902,0.913,lst_model_cv,,,,,
+,,,,,cv_robustness,"LightGBM M, spatial CV with 1 km blocks (settings fixed)",422.0,0.862,1.659,
+,,,,,cv_robustness,"LightGBM M, spatial CV with 2 km blocks (settings fixed)",121.0,0.856,1.695,
+,,,,,cv_robustness,"LightGBM M, spatial CV with 4 km blocks (settings fixed)",39.0,0.847,1.745,
+,,,,,cv_robustness,"LightGBM M, nested spatial CV (1 km blocks; grid chosen inside each outer fold)",422.0,0.862,1.66,"settings chosen (num_leaves/min_child_samples) per outer fold: 31/20, 31/80, 31/20, 31/80, 31/20"
+,,,,,cv_robustness,"LightGBM M without monotone constraint (diagnostic), 1 km blocks",422.0,0.864,1.65,not used for scenarios

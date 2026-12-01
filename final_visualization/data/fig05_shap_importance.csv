@@ -1,0 +1,10 @@
+feature,mean|SHAP| (°C),scale
+bldg_300m,1.586,300 m neighbourhood
+canopy_300m,1.406,300 m neighbourhood
+canopy,0.462,own cell
+canopy_700m,0.433,700 m neighbourhood
+elev,0.349,terrain / water
+bldg_frac,0.329,own cell
+water_dist,0.17,terrain / water
+bldg_height,0.139,own cell
+water_frac,0.037,own cell

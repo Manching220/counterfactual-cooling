@@ -49,7 +49,8 @@ NAIP ─► U-Net canopy (2 m) ─────────┘                   
 | Results | [docs/RESULTS.md](docs/RESULTS.md) |
 | Extension (amendment A1, run 2b) | strategy decomposition (E6) and equity targeting (E7); outputs in [outputs/run2/](outputs/run2/) |
 | Rigour review + final run (amendment A2, run 3) | terminology, robustness checks; **final version** in [outputs/final/](outputs/final/), [docs/FINAL_VERSION.md](docs/FINAL_VERSION.md) |
-| Report | template in [report/](report/); written after the final results are confirmed |
+| Final report | [report/final_report.pdf](report/final_report.pdf) (source `final_report.md`), consistency check in [report/CONSISTENCY_CHECK.md](report/CONSISTENCY_CHECK.md) |
+| Final figures, maps, GIS | [final_visualization/](final_visualization/) with [FIGURE_INVENTORY.md](final_visualization/FIGURE_INVENTORY.md) |
 
 ## Key results (final version, run 3 — identical to run 1 / run 2b where shared)
 

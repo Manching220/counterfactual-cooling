@@ -57,3 +57,8 @@ Each run gets one dated entry: environment, what was checked (E0), choices made 
 - Renamed outputs: `table_natural_experiment.csv` → `table_historical_validation.csv`; `fig_natural_experiment.png` → `fig_historical_validation.png`. Benefit columns "rescaled" → "E3-scaled scenario".
 - H4 not supported in any of 19 robustness variations. Under the monotone-free evaluation model, model-targeted edges population-first by 0.6 % but still trails population × heat.
 - Documentation correction made at the same time: RESULTS (run 2b section) said the population rules deliver "2–17 % more" than model-targeted. The ratios give "model-targeted is 2–17 % lower" (equivalently, the rules deliver 2–20 % more). The text was reworded; no number changed.
+
+### Figure-data export (phase 3) — 2026-12-01
+- Code 5bef0aa adds section 16 (`COOLING_FIGDATA=1`), which writes arrays for the report figures to `figure_data/`. It adds no experiment and changes no result. Output folder `run/outputs_figdata`, log `run9.log`, PIPELINE_EXIT 0.
+- Checked against run 3: inputs identical; every table, raster and `key_numbers.json` identical (SHA-256). Three files differ: `fig_shap.png` (rendering), and two GeoPackages, whose bytes change because they store file timestamps.
+- Report figures: `final_visualization/`. Report consistency check: `report/CONSISTENCY_CHECK.md`. One documentation fix: Population × heat per-capita cooling for all residents at 200 ha is 0.436, not 0.437 (`docs/RESULTS.md`).

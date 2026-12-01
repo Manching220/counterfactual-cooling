@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="author" content="Manching220" />
+  <title>Counterfactual Cooling: A Model-Based Scenario Analysis of Where Additional Tree Canopy Could Lower Land Surface Temperature for Philadelphia Residents</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+  <link rel="stylesheet" href="report.css" />
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Counterfactual Cooling: A Model-Based Scenario
+Analysis of Where Additional Tree Canopy Could Lower Land Surface
+Temperature for Philadelphia Residents</h1>
+<p class="subtitle">AI for Urban Sustainability, University of
+Pennsylvania · Final Project Report</p>
+<p class="author">Manching220</p>
+<p class="date">December 2026</p>
+</header>
+<p><strong>Code, data provenance and all results:</strong> <a
+href="https://github.com/Manching220/counterfactual-cooling"
+class="uri">https://github.com/Manching220/counterfactual-cooling</a>
+(final research version: commit <code>b881a2d</code>, outputs in
+<code>outputs/final/</code>; frozen record in
+<code>docs/FINAL_VERSION.md</code>).</p>
+<h1 id="abstract">Abstract</h1>
+<p>Tree-planting programmes must decide where new canopy goes. Heat maps
+show where surfaces are hot now; they do not show where added canopy
+would lower temperatures for the most people. This project builds a
+scenario-analysis pipeline for Philadelphia that asks that question.</p>
+<p><strong>Methods.</strong> The pipeline has four parts:</p>
+<ul>
+<li>A U-Net maps present-day (2025) canopy from 2 m NAIP imagery. Its
+test IoU is 0.699, against 0.528 for an NDVI threshold.</li>
+<li>A LightGBM model predicts summer land surface temperature (LST) at
+100 m from nine physical features. The model is constrained to be
+non-increasing in canopy. Its spatial cross-validated R² is 0.862,
+against 0.701 for an NDVI-only linear model.</li>
+<li>Model-estimated cooling is compared with 2008–2018 canopy change
+(historical observational validation).</li>
+<li>Eight siting strategies and two equity-oriented variants are
+compared under additional canopy area budgets of 50–400 ha. They are
+scored by a population-weighted land surface cooling benefit in
+person-°C.</li>
+</ul>
+<p><strong>Results.</strong></p>
+<ul>
+<li><strong>The model overstates historical cooling.</strong> It
+estimates −0.652 °C per +10 percentage points (pp) of canopy [95 % CI
+−0.689, −0.613]. The historical slope is −0.359 °C [−0.420, −0.218]. The
+ratio, 0.52–0.59, holds under every robustness check.</li>
+<li><strong>The AI ranking does not beat simple population
+rules.</strong> Model-targeted siting yields 2.5–5.9 times the benefit
+of heat-, HVI- or canopy-gap-based rules at 200 ha. But ranking by
+residents alone, or by residents × present heat, does better: 689k and
+695k person-°C, against 662k for model-targeted. This holds at every
+budget, planting cap and tie-breaking order tested, so the
+pre-registered hypothesis that the AI ranking adds value beyond
+population (H4) is not supported.</li>
+<li><strong>Equity has a price.</strong> Targeting residents aged 65+ or
+residents below poverty raises the target group’s benefit by 19–58 % and
+lowers the all-resident benefit by 5–14 %.</li>
+</ul>
+<p><strong>Implications.</strong> For heat-adaptive tree planting in
+Philadelphia, <em>where people live</em> drives most of the estimated
+benefit. Predictive models are most useful as a check on cooling
+magnitude and as a way to make equity trade-offs explicit. They are not
+a better ranking device in this design, and the study does not identify
+causal cooling effects.</p>
+<h1 id="introduction">1. Introduction</h1>
+<p><strong>Heat risk is unevenly distributed.</strong> Extreme heat is a
+leading weather-related health risk in US cities. Within a city,
+exposure varies strongly with land cover: impervious surfaces store and
+re-emit heat, while vegetation shades surfaces and cools them through
+evapotranspiration. Tree canopy is among the most studied
+heat-adaptation measures:</p>
+<ul>
+<li>A systematic review found that urban green areas tend to be cooler
+than non-green areas. It also concluded that the evidence was too
+limited to say how best to design greening interventions (Bowler et al.,
+2010).</li>
+<li>Field measurements show that canopy cooling is non-linear and
+scale-dependent. It is strongest at the scale of a city block and when
+canopy is plentiful (Ziter et al., 2019).</li>
+<li>Health-impact modelling for 93 European cities estimated that
+raising tree cover to 30 % would lower city temperatures by a mean of
+0.4 °C, and prevent premature deaths attributable to urban heat islands
+(Iungman et al., 2023).</li>
+</ul>
+<p><strong>The burden also falls unequally on people.</strong> Across
+the largest US urbanised areas, people of colour and people below the
+poverty line tend to live in census tracts with stronger surface urban
+heat islands (Hsu et al., 2021). In 92 % of large US urbanised areas,
+low-income blocks have less tree cover than high-income blocks and are
+hotter in summer (McDonald et al., 2021). Historically redlined
+neighbourhoods are hotter today (Hoffman et al., 2020). Philadelphia has
+its own Heat Vulnerability Index (HVI), developed by the Department of
+Public Health and the Office of Sustainability. The City’s 2018 Tree
+Canopy Assessment reported that canopy declined between 2008 and
+2018.</p>
+<p><strong>Why simple rules may not suffice.</strong> Planting
+programmes often target the hottest places, the places with the least
+canopy, or the most heat-vulnerable tracts. These rules are transparent,
+but each answers only part of the decision.</p>
+<ul>
+<li>A hot industrial site may have few residents.</li>
+<li>A canopy gap may sit where added trees cool little, because
+buildings dominate the neighbourhood.</li>
+<li>An index such as the HVI is fixed at the tract level and says
+nothing about how much a given hectare of canopy would cool.</li>
+</ul>
+<p><strong>The approach taken here.</strong> A model of how canopy
+relates to temperature can, in principle, combine these considerations
+by estimating <em>how much cooling a given amount of added canopy might
+produce, and for how many people</em>. Such estimates are
+counterfactual: they describe a scenario that has not happened. They
+must therefore be checked against historical observations as far as the
+data allow, and must not be read as proof of causal cooling.</p>
+<p>This project develops such a pipeline for Philadelphia. It treats the
+planting question as a <strong>hypothetical intervention scenario
+analysis based on a predictive model</strong>, and it keeps three claims
+apart:</p>
+<ul>
+<li><strong>predictive accuracy:</strong> can the model predict LST in
+places it has not seen?</li>
+<li><strong>scenario plausibility:</strong> are model-estimated changes
+in line with historical observations?</li>
+<li><strong>causal identification:</strong> does added canopy cause the
+cooling? This design does not establish causation.</li>
+</ul>
+<h1 id="research-questions-and-contributions">2. Research Questions and
+Contributions</h1>
+<p>The original research questions and hypotheses were registered in
+<code>docs/EXPERIMENT_PROTOCOL.md</code> before any model output existed
+(run 1). After run 1, two hypotheses were added as a registered
+extension (amendment A1, run 2b). A scientific-rigour review added
+robustness checks only (amendment A2, run 3 = final version). Results
+from A1 and A2 are reported as such: they were designed after the
+original results were known.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Question</th>
+<th>Hypothesis and decision rule</th>
+<th>Origin</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>RQ1</td>
+<td>Can physical properties predict summer LST at 100 m in unseen
+places?</td>
+<td><strong>H1:</strong> LightGBM on manipulable features has lower
+spatial-CV RMSE than an NDVI-only linear model</td>
+<td>original</td>
+</tr>
+<tr class="even">
+<td>RQ2</td>
+<td>Is model-estimated cooling per unit canopy consistent with
+historical 2008–2018 changes?</td>
+<td><strong>H2:</strong> same sign and overlapping 95 % block-bootstrap
+CIs → <em>consistent</em>; same sign, non-overlapping → <em>partly
+consistent</em>; otherwise <em>inconsistent</em></td>
+<td>original</td>
+</tr>
+<tr class="odd">
+<td>RQ3</td>
+<td>Under a fixed additional canopy area budget, does model-targeted
+siting beat heat, HVI, canopy-gap and random siting?</td>
+<td><strong>H3:</strong> model-targeted exceeds every rule and the
+random 95th percentile</td>
+<td>original</td>
+</tr>
+<tr class="even">
+<td>RQ4</td>
+<td>Does the AI cooling estimate add value beyond population?</td>
+<td><strong>H4:</strong> model-targeted exceeds both Population-first
+and Population × heat</td>
+<td>extension A1</td>
+</tr>
+<tr class="odd">
+<td>RQ5</td>
+<td>Is there an efficiency–equity trade-off?</td>
+<td><strong>H5:</strong> a group-targeted variant gains &gt; 5 % for its
+group while losing &gt; 5 % for all residents</td>
+<td>extension A1</td>
+</tr>
+</tbody>
+</table>
+<p>The project makes four contributions:</p>
+<ol type="1">
+<li>A reproducible, pre-registered pipeline that links deep-learning
+canopy mapping, interpretable LST modelling, historical validation and
+budgeted siting, with SHA-256 manifests for every run.</li>
+<li>A <strong>strategy decomposition</strong>. Model-targeted siting is
+a product of a population term and a cooling term; comparing it against
+strategies that use each term alone shows where its benefit comes
+from.</li>
+<li>An honest <strong>magnitude check</strong>. The model’s cooling
+slope is tested against historical change, and the gap is reported
+rather than tuned away.</li>
+<li>Explicit <strong>equity trade-offs</strong> under the same budget
+and metric.</li>
+</ol>
+<h1 id="study-area-and-data">3. Study Area and Data</h1>
+<p>The study area is the City and County of Philadelphia: the union of
+408 census tracts with land area, 369.4 km² (Figure 1). All layers are
+aligned to a 100 m grid in UTM zone 18N (EPSG:32618; 301 × 278 cells)
+and a 2 m grid with the same origin. A cell is analysed if it lies in
+the city, has valid relative LST in periods A and B, and is less than 50
+% water: 35,230 cells. All data are public; they were downloaded on 30
+November 2026 and their hashes are recorded in
+<code>outputs/final/manifest.json</code>.</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Source and version</th>
+<th>Resolution</th>
+<th>Processing</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Land surface temperature, NDVI, NDBI, MNDWI</td>
+<td>USGS Landsat Collection 2 Level-2 via Microsoft Planetary Computer;
+June–August</td>
+<td>30 m (thermal acquired at 100–120 m)</td>
+<td>QA mask; scenes kept if ≥ 70 % of city land is clear. Periods: B
+2007–11 (Landsat 5 TM, 11 of 16 scenes), A 2016–20 (Landsat 8, 12 of
+17), C 2021–24 (Landsat 8/9, 13 of 23). ST = DN × 0.00341802 + 149.0 K.
+Relative LST = pixel − scene city median; per-pixel median composite;
+averaged to 100 m</td>
+<td>target (A), validation (A − B), present day (C)</td>
+</tr>
+<tr class="even">
+<td>Tree canopy 2008 / 2018</td>
+<td>City of Philadelphia PPR, 2008–2018 Tree Canopy Change (University
+of Vermont Spatial Analysis Laboratory, OpenDataPhilly)</td>
+<td>vector → 2 m</td>
+<td>2008 = no change + loss; 2018 = no change + gain; cell
+fractions</td>
+<td>features, U-Net labels, historical validation</td>
+</tr>
+<tr class="odd">
+<td>Aerial imagery</td>
+<td>USDA NAIP via Planetary Computer; 2017 (training) and 2025
+(present)</td>
+<td>0.6 m → 2 m</td>
+<td>R, G, B, NIR mosaic</td>
+<td>U-Net input</td>
+</tr>
+<tr class="even">
+<td>Buildings</td>
+<td>Overture Maps buildings (548,292 footprints, 98 % with height)</td>
+<td>vector → 2 m</td>
+<td>footprint fraction; height or 3.5 m × floors</td>
+<td>features, population weights</td>
+</tr>
+<tr class="odd">
+<td>Elevation</td>
+<td>Copernicus DEM GLO-30</td>
+<td>30 m</td>
+<td>averaged to 100 m</td>
+<td>feature</td>
+</tr>
+<tr class="even">
+<td>Population</td>
+<td>US Census Bureau ACS 2018–2022 5-year via the Census API: B01003
+(total), B01001 (65+), B17001 (below 100 % of poverty line)</td>
+<td>tract</td>
+<td>spread to cells by building footprint area (dasymetric); poverty =
+tract rate × mapped residents</td>
+<td>beneficiaries</td>
+</tr>
+<tr class="odd">
+<td>Heat Vulnerability Index</td>
+<td>City of Philadelphia, Heat Vulnerability by Census Tract
+(<code>hvi_score</code>, 2019)</td>
+<td>tract</td>
+<td>rasterised to 100 m</td>
+<td>comparison strategy</td>
+</tr>
+<tr class="even">
+<td>Boundary</td>
+<td>US Census 2022 cartographic boundary file
+(<code>cb_2022_42_tract_500k</code>)</td>
+<td>vector</td>
+<td>union of tracts</td>
+<td>study area</td>
+</tr>
+</tbody>
+</table>
+<p>The mapped population totals 1,593,208 residents, including 223,219
+residents aged 65+ and an estimated 366,508 residents below the poverty
+line.</p>
+<p><strong>Temporal and spatial limitations of the data.</strong></p>
+<ul>
+<li><strong>Canopy timing.</strong> Canopy layers are point years (2008,
+2018) inside five-year LST windows.</li>
+<li><strong>Buildings.</strong> Footprints are present-day and are used
+for both historical periods.</li>
+<li><strong>Population.</strong> ACS estimates are 5-year averages for
+2018–2022, a different period from the present-day canopy (2025) and LST
+(2021–24).</li>
+<li><strong>Thermal resolution.</strong> Landsat thermal bands are
+coarser than 100 m, so LST at a 100 m cell partly reflects its
+surroundings.</li>
+</ul>
+<figure>
+<img src="figures/fig01_study_area.png"
+alt="Figure 1. Study area and the existing heat environment. (a) Present-day summer LST (median of 13 clear Landsat 8/9 scenes, June–August 2021–24; colour clipped at 32–46 °C). (b) Canopy fraction in 2025 from the calibrated U-Net. (c–e) Residents, residents 65+ and residents below the poverty line per hectare (ACS 2018–22, dasymetric by building area). (f) City HVI by census tract. 100 m cells; grey = in city but not analysed or no residents." />
+<figcaption aria-hidden="true"><strong>Figure 1. Study area and the
+existing heat environment.</strong> (a) Present-day summer LST (median
+of 13 clear Landsat 8/9 scenes, June–August 2021–24; colour clipped at
+32–46 °C). (b) Canopy fraction in 2025 from the calibrated U-Net. (c–e)
+Residents, residents 65+ and residents below the poverty line per
+hectare (ACS 2018–22, dasymetric by building area). (f) City HVI by
+census tract. 100 m cells; grey = in city but not analysed or no
+residents.</figcaption>
+</figure>
+<h1 id="methodology">4. Methodology</h1>
+<p>Figure 2 summarises the pipeline. Each step exists to answer a
+specific question; the reason is stated with each.</p>
+<figure>
+<img src="figures/fig02_workflow.png"
+alt="Figure 2. Analysis workflow. Public data (left) feed two AI models: a U-Net for present-day canopy and a LightGBM model of LST. The models are evaluated by spatial cross-validation, historical observations and sensitivity analyses, and drive budgeted canopy scenarios and siting strategies. E1–E7 and A2.x refer to experiments in the registered protocol." />
+<figcaption aria-hidden="true"><strong>Figure 2. Analysis
+workflow.</strong> Public data (left) feed two AI models: a U-Net for
+present-day canopy and a LightGBM model of LST. The models are evaluated
+by spatial cross-validation, historical observations and sensitivity
+analyses, and drive budgeted canopy scenarios and siting strategies.
+E1–E7 and A2.x refer to experiments in the registered
+protocol.</figcaption>
+</figure>
+<p><strong>4.1 Remote-sensing preparation.</strong> For each scene, LST
+is converted to °C and expressed <em>relative to that scene’s city-wide
+median</em>. This removes day-to-day weather and most of the absolute
+offset between Landsat 5 and Landsat 8. The composite for each period is
+the per-pixel median. Relative LST is the modelling target because the
+planning question concerns <em>where</em> it is hotter or cooler, not
+how hot a particular day was.</p>
+<p><strong>4.2 U-Net canopy segmentation (E1).</strong> The City’s
+canopy layer ends in 2018, but recommendations need present-day canopy.
+A four-level U-Net (Ronneberger et al., 2015) with 4 input bands was
+trained on 256 × 256 NAIP 2017 tiles (2 m), with the City 2018 canopy as
+labels.</p>
+<ul>
+<li><strong>Split.</strong> Tiles were grouped into 4 km blocks and the
+blocks split 70/15/15 into training, validation and test sets (927 / 199
+/ 196 tiles), so no block contributes to more than one set.</li>
+<li><strong>Baseline.</strong> An NDVI threshold tuned on validation
+tiles.</li>
+<li><strong>Metrics.</strong> IoU, F1, precision and recall on test
+tiles.</li>
+<li><strong>Present-day canopy.</strong> U-Net cell fractions were
+calibrated to the City layer with isotonic regression on validation
+cells and checked on test cells. The calibrated model was then applied
+to NAIP 2025.</li>
+</ul>
+<p><strong>4.3 Environmental features.</strong> The scenario model may
+use only features that a planting intervention changes, or that stay
+fixed. This feature set, M, has nine features:</p>
+<ul>
+<li>canopy fraction in the cell, and within 300 m and 700 m
+windows;</li>
+<li>building cover in the cell and within 300 m, and building
+height;</li>
+<li>water fraction and distance to water;</li>
+<li>elevation.</li>
+</ul>
+<p>The neighbourhood windows let added canopy cool surrounding cells
+(“spill-over”), consistent with the block-scale cooling reported by
+Ziter et al. (2019). A second set, S, adds Landsat NDVI and NDBI. These
+co-vary with canopy and cannot be held fixed in a scenario, so S is
+reported only as an accuracy ceiling.</p>
+<p><strong>4.4 LST prediction (E2).</strong> Five models were compared:
+NDVI-only linear regression, linear regression on M, random forest on M,
+LightGBM on M, and LightGBM on S (Ke et al., 2017; Pedregosa et al.,
+2011). The scenario model is LightGBM on M with a <strong>monotone
+constraint</strong>: predicted LST can only stay level or fall as any of
+the three canopy features increases. This encodes the physical prior
+that added canopy does not warm a surface. As discussed in Section 5.3,
+it also means the model cannot disagree with history about the
+<em>direction</em> of change.</p>
+<p><strong>4.5 Spatial cross-validation.</strong> Neighbouring cells are
+spatially autocorrelated, so random cross-validation overstates
+predictive skill (Roberts et al., 2017; Ploton et al., 2020). The
+primary score is therefore 5-fold GroupKFold with 1 km blocks. Amendment
+A2.1 added three checks:</p>
+<ul>
+<li>2 km and 4 km blocks, because the 700 m context window can carry
+information across 1 km block edges;</li>
+<li>nested CV, in which the hyperparameter grid is chosen inside each
+outer training fold;</li>
+<li>a model without the monotone constraint, as a diagnostic only.</li>
+</ul>
+<p>Metrics are R², RMSE and MAE of relative LST (°C).</p>
+<p><strong>4.6 SHAP interpretation.</strong> TreeSHAP values (Lundberg
+&amp; Lee, 2017; Lundberg et al., 2020) were computed for 5,000 randomly
+sampled cells. They describe how the <em>model</em> uses each feature.
+They are not causal effects, and correlated features (canopy and
+building cover) share credit in ways that depend on the model.</p>
+<p><strong>4.7 Historical observational validation (E3).</strong> If the
+model’s canopy–LST relationship transfers over time, cells that gained
+canopy between 2008 and 2018 should have cooled relative to the city by
+roughly the amount the model estimates.</p>
+<ul>
+<li><strong>Observed change:</strong> relative LST in period A minus
+period B.</li>
+<li><strong>Model-estimated change:</strong> the prediction with 2018
+canopy features minus the prediction with 2008 canopy features, with
+everything else held at 2018 values.</li>
+</ul>
+<p>Slopes per +10 pp canopy come from OLS. The observed regression also
+includes ΔNDBI as a control for building change:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Δ</mi><msubsup><mrow><mi mathvariant="normal">L</mi><mi mathvariant="normal">S</mi><mi mathvariant="normal">T</mi></mrow><mi>i</mi><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">b</mi><mi mathvariant="normal">s</mi></mrow></msubsup><mo>=</mo><mi>α</mi><mo>+</mo><msub><mi>β</mi><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">b</mi><mi mathvariant="normal">s</mi></mrow></msub><mspace width="0.167em"></mspace><mi>Δ</mi><msub><mi>C</mi><mi>i</mi></msub><mo>+</mo><mi>γ</mi><mspace width="0.167em"></mspace><mi>Δ</mi><msub><mrow><mi mathvariant="normal">N</mi><mi mathvariant="normal">D</mi><mi mathvariant="normal">B</mi><mi mathvariant="normal">I</mi></mrow><mi>i</mi></msub><mo>+</mo><msub><mi>ε</mi><mi>i</mi></msub><mo>,</mo><mspace width="2.0em"></mspace><mi>Δ</mi><msubsup><mrow><mi mathvariant="normal">L</mi><mi mathvariant="normal">S</mi><mi mathvariant="normal">T</mi></mrow><mi>i</mi><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">d</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">l</mi></mrow></msubsup><mo>=</mo><mi>α</mi><mi>′</mi><mo>+</mo><msub><mi>β</mi><mrow><mi mathvariant="normal">m</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">d</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">l</mi></mrow></msub><mspace width="0.167em"></mspace><mi>Δ</mi><msub><mi>C</mi><mi>i</mi></msub><mo>+</mo><mi>ε</mi><msub><mi>′</mi><mi>i</mi></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">\Delta\mathrm{LST}^{\mathrm{obs}}_i = \alpha + \beta_{\mathrm{obs}}\,\Delta C_i + \gamma\,\Delta\mathrm{NDBI}_i + \varepsilon_i, \qquad \Delta\mathrm{LST}^{\mathrm{model}}_i = \alpha&#39; + \beta_{\mathrm{model}}\,\Delta C_i + \varepsilon&#39;_i .</annotation></semantics></math></p>
+<p>Confidence intervals come from a 1 km block bootstrap with 1,000
+draws. Cells with less than 1 pp of canopy change form a
+<strong>negative control</strong>: their mean observed change should be
+near zero. Amendment A2.2 added four checks:</p>
+<ul>
+<li>slopes from out-of-fold models;</li>
+<li>the monotone-free model;</li>
+<li>2 km and 4 km bootstrap blocks;</li>
+<li>means for gain and loss cells, net of the control.</li>
+</ul>
+<p>This comparison tests <em>scenario plausibility</em>, not causation:
+canopy change was not randomly assigned.</p>
+<p><strong>4.8 Hypothetical canopy-expansion scenarios.</strong> Each
+treated 1 ha cell may receive additional canopy up to its plantable
+capacity:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>a</mi><mi>i</mi></msub><mo>≤</mo><mo>min</mo><mo minsize="1.2" maxsize="1.2" stretchy="false" form="prefix">(</mo><mn>0.20</mn><mo>,</mo><mspace width="0.278em"></mspace><mn>1</mn><mo>−</mo><msub><mi>C</mi><mi>i</mi></msub><mo>−</mo><msub><mi>B</mi><mi>i</mi></msub><mo>−</mo><msub><mi>W</mi><mi>i</mi></msub><mo minsize="1.2" maxsize="1.2" stretchy="false" form="postfix">)</mo><mo>,</mo></mrow><annotation encoding="application/x-tex">a_i \le \min\bigl(0.20,\; 1 - C_i - B_i - W_i\bigr),</annotation></semantics></math></p>
+<p>where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><mi>i</mi></msub><annotation encoding="application/x-tex">C_i</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>B</mi><mi>i</mi></msub><annotation encoding="application/x-tex">B_i</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>i</mi></msub><annotation encoding="application/x-tex">W_i</annotation></semantics></math>
+are the 2025 canopy, building and water fractions. The cap of 0.20 is a
+declared scenario parameter: an ambitious but plausible long-term
+street- and yard-tree programme. It is not an estimate of what can be
+planted. The <strong>additional canopy area budget</strong>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>a</mi><mi>i</mi></msub><mo>×</mo><mn>1</mn><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">h</mi><mi mathvariant="normal">a</mi></mrow></mrow><annotation encoding="application/x-tex">\sum_i a_i \times 1\,\mathrm{ha}</annotation></semantics></math>
+is 50, 100, 200 or 400 ha. It represents hypothetical long-term canopy
+growth, not money and not area that could be planted at once.</p>
+<p>The model-estimated LST change is evaluated with the <em>full</em>
+model: the 300 m and 700 m context features are recomputed from the new
+canopy, so cooling spills into neighbouring cells. The project metric is
+the <strong>population-weighted land surface cooling
+benefit</strong>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ℬ</mi><mi>g</mi></msub><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>P</mi><mrow><mi>g</mi><mo>,</mo><mi>i</mi></mrow></msub><mspace width="0.278em"></mspace><mo>max</mo><mo minsize="1.2" maxsize="1.2" stretchy="false" form="prefix">(</mo><mn>0</mn><mo>,</mo><mspace width="0.167em"></mspace><mo>−</mo><mi>Δ</mi><msub><mover><mrow><mi mathvariant="normal">L</mi><mi mathvariant="normal">S</mi><mi mathvariant="normal">T</mi></mrow><mo accent="true">̂</mo></mover><mi>i</mi></msub><mo minsize="1.2" maxsize="1.2" stretchy="false" form="postfix">)</mo><mspace width="1.0em"></mspace><mrow><mo stretchy="true" form="prefix">[</mo><msup><mtext mathvariant="normal">person-</mtext><mo>∘</mo></msup><mi mathvariant="normal">C</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>,</mo></mrow><annotation encoding="application/x-tex">\mathcal{B}_g = \sum_i P_{g,i}\;\max\bigl(0,\,-\Delta\widehat{\mathrm{LST}}_i\bigr)\quad[\text{person-}^\circ\mathrm{C}],</annotation></semantics></math></p>
+<p>where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>P</mi><mrow><mi>g</mi><mo>,</mo><mi>i</mi></mrow></msub><annotation encoding="application/x-tex">P_{g,i}</annotation></semantics></math>
+is the estimated number of residents of group
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
+(all, 65+, below poverty) in cell
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>.
+Because the model is monotone in canopy,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Δ</mi><msub><mover><mrow><mi mathvariant="normal">L</mi><mi mathvariant="normal">S</mi><mi mathvariant="normal">T</mi></mrow><mo accent="true">̂</mo></mover><mi>i</mi></msub><mo>≤</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\Delta\widehat{\mathrm{LST}}_i \le 0</annotation></semantics></math>,
+so the max only guards against rounding. Per-capita cooling is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ℬ</mi><mi>g</mi></msub><annotation encoding="application/x-tex">\mathcal{B}_g</annotation></semantics></math>
+divided by the group’s city total.</p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ℬ</mi><annotation encoding="application/x-tex">\mathcal{B}</annotation></semantics></math>
+is a scenario-comparison index:</p>
+<ul>
+<li>LST is not air temperature, and neither is the heat people feel
+(Voogt &amp; Oke, 2003);</li>
+<li>the resident counts are themselves estimates.</li>
+</ul>
+<p><strong>4.9 Budget-constrained heuristic siting.</strong> Each
+strategy ranks the candidate cells (plantable capacity &gt; 1 pp; 34,789
+cells) and fills them greedily in rank order up to the cap. The last
+cell receives only the remaining budget, so every scenario adds exactly
+the budget (amendment A1.1). Ties are broken by a fixed random order
+(seed 43).</p>
+<p>Ranking uses a <em>local approximation</em>: the cooling in a cell if
+only its own canopy changes, with the 300 m and 700 m context held
+fixed. This keeps ranking cheap. Evaluation always uses the full model.
+The greedy procedure is a heuristic; it does not guarantee a globally
+optimal allocation.</p>
+<p><strong>4.10 Strategy comparison (E4, E6).</strong> All strategies
+share the same candidates, budget, cap, population and evaluation.
+Model-targeted is by construction a population term × a cooling term.
+Population-first, Cooling-only and Population × heat isolate its
+parts.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Strategy</th>
+<th>Ranking score</th>
+<th>Uses the AI cooling estimate?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Random</td>
+<td>random order, 5 seeds × 100 draws</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>Hottest-first</td>
+<td>present-day LST</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td>HVI-first</td>
+<td>City HVI, ties broken by LST</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>Canopy-gap-first</td>
+<td>lowest canopy</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td>Population-first</td>
+<td>residents in the 3 × 3 neighbourhood</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>Cooling-only</td>
+<td>local model-estimated cooling per unit canopy</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td>Population × heat</td>
+<td>residents in 3 × 3 neighbourhood × LST percentile rank</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><strong>Model-targeted</strong></td>
+<td>residents in 3 × 3 neighbourhood × local cooling per unit
+canopy</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<p><strong>4.11 Equity-oriented targeting (E7).</strong> Model-targeted
+was re-run with the population term restricted to residents 65+ or
+residents below poverty. Every strategy is reported for all three
+groups. H5 (Section 2) states the trade-off rule.</p>
+<p><strong>4.12 Sensitivity and robustness (E5, A2.3–A2.5).</strong> The
+checks are:</p>
+<ul>
+<li>a 200 m grid;</li>
+<li>period transfer: the period-A model scored against period-C LST with
+2025 canopy;</li>
+<li>planting caps of 0.1, 0.2 and 0.3 for every strategy;</li>
+<li>three further tie-break seeds for every strategy and budget;</li>
+<li>re-evaluation of the 200 ha allocations with the monotone-free
+model;</li>
+<li>an “E3-scaled” scenario that multiplies benefits by the
+historical/model slope ratio.</li>
+</ul>
+<p>The E3-scaled scenario is an illustration of magnitude uncertainty,
+not a validated correction. A conclusion is called <em>robust</em> if
+its direction holds in every variant.</p>
+<p><strong>4.13 Reproducibility.</strong> The final version is run 3,
+executed locally with Python 3.11.18, LightGBM 4.7.0 and PyTorch 2.6.0.
+Its outputs are identical to run 2b, and its upstream results are
+identical to run 1. The run 3 manifest hashes 24 cached inputs and 36
+outputs. Earlier runs are kept unchanged in the repository.</p>
+<h1 id="results">5. Results</h1>
+<p>All numbers below come from <code>outputs/final/</code>.
+<em>Observed</em> refers to Landsat-derived history.
+<em>Model-estimated</em> refers to scenario outputs of the predictive
+model. No result is a causal estimate.</p>
+<h2 id="canopy-segmentation-e1">5.1 Canopy segmentation (E1)</h2>
+<p>On held-out test tiles the U-Net clearly outperforms the NDVI
+baseline (Figure 3):</p>
+<table>
+<thead>
+<tr class="header">
+<th>Model (test tiles)</th>
+<th style="text-align: right;">IoU</th>
+<th style="text-align: right;">F1</th>
+<th style="text-align: right;">Precision</th>
+<th style="text-align: right;">Recall</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>NDVI &gt; 0.30 (tuned on validation)</td>
+<td style="text-align: right;">0.528</td>
+<td style="text-align: right;">0.691</td>
+<td style="text-align: right;">0.763</td>
+<td style="text-align: right;">0.632</td>
+</tr>
+<tr class="even">
+<td>U-Net</td>
+<td style="text-align: right;"><strong>0.699</strong></td>
+<td style="text-align: right;"><strong>0.823</strong></td>
+<td style="text-align: right;">0.808</td>
+<td style="text-align: right;">0.838</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Per tile.</strong> Among the 158 test tiles with 5–60 %
+labelled canopy, the U-Net’s median IoU is 0.596, against 0.407 for
+NDVI. The U-Net is better on 98.7 % of tiles.</li>
+<li><strong>Representative examples.</strong> The examples in Figure 3
+are chosen by percentile of U-Net IoU, not hand-picked; the
+10th-percentile tile shows that sparse, fragmented canopy remains the
+hardest case.</li>
+<li><strong>Cell fractions.</strong> Aggregated to 100 m, calibrated
+U-Net canopy matches the City layer on test blocks with R² 0.968 (MAE
+0.028).</li>
+<li><strong>Present day.</strong> 2025 canopy averages 19.5 % of
+analysed cells, against 19.8 % for the City 2018 layer on the same
+cells.</li>
+</ul>
+<figure>
+<img src="figures/fig03_unet_segmentation.png"
+alt="Figure 3. U-Net canopy segmentation on held-out test tiles. Rows are the tiles at the 10th, 50th and 90th percentile of per-tile U-Net IoU among the 158 test tiles with 5–60 % labelled canopy. Columns show NAIP 2017 imagery, the City 2018 canopy label, the NDVI-threshold baseline and the U-Net (probability &gt; 0.5), with per-tile IoU. The right panel shows per-tile IoU for all 158 tiles; black bars are medians. Pooled test IoU: NDVI 0.528, U-Net 0.699." />
+<figcaption aria-hidden="true"><strong>Figure 3. U-Net canopy
+segmentation on held-out test tiles.</strong> Rows are the tiles at the
+10th, 50th and 90th percentile of per-tile U-Net IoU among the 158 test
+tiles with 5–60 % labelled canopy. Columns show NAIP 2017 imagery, the
+City 2018 canopy label, the NDVI-threshold baseline and the U-Net
+(probability &gt; 0.5), with per-tile IoU. The right panel shows
+per-tile IoU for all 158 tiles; black bars are medians. Pooled test IoU:
+NDVI 0.528, U-Net 0.699.</figcaption>
+</figure>
+<h2 id="lst-prediction-rq1-h1">5.2 LST prediction (RQ1, H1)</h2>
+<p>Physical features predict relative LST well in unseen 1 km blocks
+(Figure 4). H1 is <strong>supported</strong>.</p>
+<ul>
+<li><strong>Model comparison.</strong> LightGBM on M reaches a
+spatial-CV R² of 0.862 (RMSE 1.66 °C), against 0.701 (RMSE 2.44 °C) for
+the NDVI-only linear model and 0.801 for a linear model on the same
+features.</li>
+<li><strong>Accuracy ceiling.</strong> Adding NDVI and NDBI (set S)
+raises R² to 0.902, but those features cannot be held fixed in a
+scenario.</li>
+<li><strong>Leakage.</strong> Random CV is only modestly higher than
+spatial CV (0.878 vs 0.862).</li>
+<li><strong>Robustness.</strong> R² falls only slightly with larger
+blocks (0.856 at 2 km, 0.847 at 4 km). Nested CV gives the same score
+(0.862), so selecting hyperparameters on the same folds added no visible
+optimism. Removing the monotone constraint changes R² by only 0.002
+(0.864).</li>
+<li><strong>Residuals.</strong> Residuals are spatially clustered
+(Figure 4c), a reminder that the model omits local factors such as roof
+materials and pavement type.</li>
+</ul>
+<figure>
+<img src="figures/fig04_lst_prediction.png"
+alt="Figure 4. LST prediction performance. (a) Spatial-CV (1 km blocks) and random-CV R² for five models, with spatial RMSE. (b) Out-of-fold predictions against observations for the scenario model (LightGBM, feature set M; 35,230 cells). (c) Map of out-of-fold residuals. (d) The scenario model’s R² under larger blocks, nested CV and without the monotone constraint." />
+<figcaption aria-hidden="true"><strong>Figure 4. LST prediction
+performance.</strong> (a) Spatial-CV (1 km blocks) and random-CV R² for
+five models, with spatial RMSE. (b) Out-of-fold predictions against
+observations for the scenario model (LightGBM, feature set M; 35,230
+cells). (c) Map of out-of-fold residuals. (d) The scenario model’s R²
+under larger blocks, nested CV and without the monotone
+constraint.</figcaption>
+</figure>
+<h2 id="explainable-ai-what-the-model-uses">5.3 Explainable AI: what the
+model uses</h2>
+<p>The two most important features describe the 300 m neighbourhood, not
+the cell itself (Figure 5): building cover within 300 m (mean |SHAP|
+1.59 °C) and canopy within 300 m (1.41 °C). Next come canopy in the cell
+(0.46 °C), canopy within 700 m (0.43 °C) and elevation (0.35 °C).</p>
+<ul>
+<li><strong>Shape of the canopy effect.</strong> The dependence plots
+show the model associating more neighbourhood canopy with lower relative
+LST, most steeply at low canopy.</li>
+<li><strong>Building cover.</strong> The building-cover effect saturates
+near 40 % cover.</li>
+<li><strong>Scale.</strong> The cell’s own canopy carries about a third
+of the weight of the 300 m context.</li>
+</ul>
+<p>These patterns are consistent with block-scale cooling (Ziter et al.,
+2019). They describe associations the model learned, not causal effects.
+Canopy and building cover are negatively correlated, so SHAP credit is
+shared between them in a model-dependent way.</p>
+<figure>
+<img src="figures/fig05_shap.png"
+alt="Figure 5. SHAP explanation of the scenario model. (a) Mean absolute SHAP value per feature (°C of relative LST), coloured by spatial scale. (b–e) SHAP value against feature value for four features; grey points are 5,000 sampled cells, and the line is the binned median. Top and bottom rows use different y ranges. SHAP values describe the model, not causal effects." />
+<figcaption aria-hidden="true"><strong>Figure 5. SHAP explanation of the
+scenario model.</strong> (a) Mean absolute SHAP value per feature (°C of
+relative LST), coloured by spatial scale. (b–e) SHAP value against
+feature value for four features; grey points are 5,000 sampled cells,
+and the line is the binned median. Top and bottom rows use different y
+ranges. SHAP values describe the model, not causal effects.</figcaption>
+</figure>
+<h2 id="historical-observational-validation-rq2-h2">5.4 Historical
+observational validation (RQ2, H2)</h2>
+<p>Model-estimated and observed changes point in the same direction, but
+the model’s slope is about 1.8 times steeper (Figure 6). E3’s judgement
+is <strong>partly consistent</strong> (H2 partly supported).</p>
+<ul>
+<li><strong>Model:</strong> −0.652 °C per +10 pp canopy [−0.689,
+−0.613].</li>
+<li><strong>History:</strong> −0.359 °C [−0.420, −0.218], controlling
+for ΔNDBI.</li>
+<li><strong>Overlap:</strong> the intervals do not overlap.</li>
+</ul>
+<p>The gap is <strong>robust</strong>:</p>
+<ul>
+<li>Out-of-fold models give −0.654; the monotone-free model gives
+−0.643.</li>
+<li>2 km and 4 km bootstrap blocks widen the intervals slightly, and
+they still do not overlap.</li>
+<li>Without the ΔNDBI control, the historical slope is −0.386.</li>
+<li>At 200 m the slopes are −0.50 (history) and −0.96 (model).</li>
+<li>Across all variants, the historical/model ratio ranges from 0.52 to
+0.59.</li>
+</ul>
+<p>Two features of the evidence limit how far history can confirm
+<em>cooling from added canopy</em>:</p>
+<ul>
+<li><strong>Negative control.</strong> Cells with less than 1 pp of
+canopy change (n = 12,721) shifted by −0.197 °C between periods instead
+of staying near zero. Their mean model-estimated change was +0.08
+°C.</li>
+<li><strong>Gain–loss asymmetry.</strong> In raw terms, gain cells (≥ 5
+pp, mean +9.8 pp) cooled by 0.33 °C and loss cells (mean −10.1 pp)
+warmed by 0.34 °C. Net of the negative control, gain cells cooled by
+only 0.13 °C while loss cells warmed by 0.54 °C (Figure 6b).</li>
+</ul>
+<p>How much history supports the scenario direction (canopy
+<em>gain</em>) therefore depends on the baseline chosen, and under the
+control-adjusted reading it is weak.</p>
+<figure>
+<img src="figures/fig06_historical_validation.png"
+alt="Figure 6. Historical observational validation, 2008→2018. (a) Mean observed and model-estimated change in relative LST by decile of canopy change; dashed line = mean observed change in cells with &lt; 1 pp canopy change (negative control). (b) Mean change in cells that gained or lost ≥ 5 pp canopy, raw and net of the negative control. (c) Slopes per +10 pp canopy with 95 % block-bootstrap intervals; diamonds = 200 m grid. The model’s slope is 1.7–1.9 × the historical slope in every variant." />
+<figcaption aria-hidden="true"><strong>Figure 6. Historical
+observational validation, 2008→2018.</strong> (a) Mean observed and
+model-estimated change in relative LST by decile of canopy change;
+dashed line = mean observed change in cells with &lt; 1 pp canopy change
+(negative control). (b) Mean change in cells that gained or lost ≥ 5 pp
+canopy, raw and net of the negative control. (c) Slopes per +10 pp
+canopy with 95 % block-bootstrap intervals; diamonds = 200 m grid. The
+model’s slope is 1.7–1.9 × the historical slope in every
+variant.</figcaption>
+</figure>
+<h2 id="model-estimated-cooling-potential">5.5 Model-estimated cooling
+potential</h2>
+<p>The planting cap is binding almost everywhere: 94.9 % of analysed
+cells could take the full 20 pp (Figure 7a).</p>
+<ul>
+<li><strong>Local cooling.</strong> At full capacity, local
+model-estimated cooling has a median of 0.49 °C and a 90th percentile of
+1.04 °C per treated cell (Figure 7b).</li>
+<li><strong>Cooling per +10 pp.</strong> The median is 0.25 °C per +10
+pp. It varies strongly with context and is largest where neighbourhood
+canopy is low and building cover moderate (Figure 7c).</li>
+<li><strong>Clustered scenario.</strong> In the model-targeted 200 ha
+scenario, 1,030 cells receive canopy. Spill-over through the context
+features means 2,162 cells reach ≥ 0.5 °C of model-estimated cooling.
+Where treated cells cluster, model-estimated cooling exceeds 2.5 °C in
+617 cells (Figure 7d).</li>
+</ul>
+<p>These large values are extrapolations from a model whose cooling
+slope exceeds history by about 1.8 times (Section 5.4).</p>
+<figure>
+<img src="figures/fig07_cooling_potential.png"
+alt="Figure 7. Model-estimated cooling potential under hypothetical canopy expansion. (a) Plantable capacity under the 20 pp cap (1 − canopy − buildings − water). (b) Local model-estimated LST decrease if a cell’s own canopy rises by its capacity, context held fixed. (c) The same per +10 pp of canopy. (d) Model-estimated LST decrease in the model-targeted 200 ha scenario with context recomputed (spill-over). (b) and (d) share a colour scale; values above 2.5 °C are shown at the top colour. 100 m cells." />
+<figcaption aria-hidden="true"><strong>Figure 7. Model-estimated cooling
+potential under hypothetical canopy expansion.</strong> (a) Plantable
+capacity under the 20 pp cap (1 − canopy − buildings − water). (b) Local
+model-estimated LST decrease if a cell’s own canopy rises by its
+capacity, context held fixed. (c) The same per +10 pp of canopy. (d)
+Model-estimated LST decrease in the model-targeted 200 ha scenario with
+context recomputed (spill-over). (b) and (d) share a colour scale;
+values above 2.5 °C are shown at the top colour. 100 m
+cells.</figcaption>
+</figure>
+<h2 id="comparing-siting-strategies-rq3-rq4-h3-h4">5.6 Comparing siting
+strategies (RQ3, RQ4; H3, H4)</h2>
+<p>Population-weighted land surface cooling benefit for all residents
+(person-°C; Figure 8):</p>
+<table>
+<colgroup>
+<col style="width: 15%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Strategy</th>
+<th style="text-align: right;">50 ha</th>
+<th style="text-align: right;">100 ha</th>
+<th style="text-align: right;">200 ha</th>
+<th style="text-align: right;">400 ha</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Population × heat</td>
+<td style="text-align: right;"><strong>221,819</strong></td>
+<td style="text-align: right;"><strong>402,109</strong></td>
+<td style="text-align: right;"><strong>695,368</strong></td>
+<td style="text-align: right;">1,189,385</td>
+</tr>
+<tr class="even">
+<td>Population-first</td>
+<td style="text-align: right;">216,974</td>
+<td style="text-align: right;">388,973</td>
+<td style="text-align: right;">688,758</td>
+<td style="text-align: right;"><strong>1,195,645</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>Model-targeted (AI)</strong></td>
+<td style="text-align: right;">185,057</td>
+<td style="text-align: right;">358,116</td>
+<td style="text-align: right;">662,043</td>
+<td style="text-align: right;">1,161,000</td>
+</tr>
+<tr class="even">
+<td>HVI-first</td>
+<td style="text-align: right;">68,229</td>
+<td style="text-align: right;">126,844</td>
+<td style="text-align: right;">268,461</td>
+<td style="text-align: right;">551,255</td>
+</tr>
+<tr class="odd">
+<td>Hottest-first</td>
+<td style="text-align: right;">45,525</td>
+<td style="text-align: right;">89,809</td>
+<td style="text-align: right;">206,475</td>
+<td style="text-align: right;">518,318</td>
+</tr>
+<tr class="even">
+<td>Cooling-only</td>
+<td style="text-align: right;">48,017</td>
+<td style="text-align: right;">77,322</td>
+<td style="text-align: right;">127,763</td>
+<td style="text-align: right;">230,950</td>
+</tr>
+<tr class="odd">
+<td>Canopy-gap-first</td>
+<td style="text-align: right;">28,655</td>
+<td style="text-align: right;">58,801</td>
+<td style="text-align: right;">112,520</td>
+<td style="text-align: right;">160,797</td>
+</tr>
+<tr class="even">
+<td>Random, mean (5–95 %)</td>
+<td style="text-align: right;">41,059</td>
+<td style="text-align: right;">82,099</td>
+<td style="text-align: right;">164,530 (156k–173k)</td>
+<td style="text-align: right;">331,793</td>
+</tr>
+</tbody>
+</table>
+<p><strong>H3 is supported at every budget.</strong> Model-targeted
+beats every rule from the original protocol and the random 95th
+percentile. At 200 ha its benefit is 2.5 times HVI-first, 3.2 times
+Hottest-first and 5.9 times Canopy-gap-first.</p>
+<p><strong>H4 is not supported at any budget.</strong></p>
+<ul>
+<li>Model-targeted is 15–17 % below the two population rules at 50 ha
+and 2–5 % below them at 200–400 ha.</li>
+<li>The verdict is the same at planting caps 0.1, 0.2 and 0.3, and under
+three further tie-break seeds: H4 fails in all 19 variations.</li>
+<li>Under the monotone-free evaluation model, model-targeted edges past
+Population-first by 0.6 % but still trails Population × heat. Its gap to
+Population-first is therefore fragile; its gap to Population × heat is
+robust.</li>
+<li>Cooling-only, the AI cooling term alone, yields only about one fifth
+of model-targeted’s benefit.</li>
+</ul>
+<p><strong>Location vs magnitude.</strong></p>
+<ul>
+<li><strong>Ranking is stable.</strong> The order of the top five
+strategies is the same under all three caps (Figure 8d).</li>
+<li><strong>Selected cells shift.</strong> Each strategy’s cells at cap
+0.1 overlap its cap-0.2 cells by Jaccard 0.39–0.51.</li>
+<li><strong>Ties matter for one rule.</strong> Only Canopy-gap-first is
+sensitive to tie order: its 200 ha benefit ranges from 110,763 to
+114,230, with selected-cell Jaccard as low as 0.26.</li>
+</ul>
+<figure>
+<img src="figures/fig08_siting_strategies.png"
+alt="Figure 8. Budget-constrained siting strategies. (a) Benefit for all residents against additional canopy area budget for eight strategies; grey band = random 5th–95th percentile (500 draws). (b) Benefit at 200 ha. (c) Model-targeted ÷ each population rule; values &lt; 1 mean the AI ranking delivers less. (d) Benefit at 200 ha under planting caps 0.1, 0.2 and 0.3." />
+<figcaption aria-hidden="true"><strong>Figure 8. Budget-constrained
+siting strategies.</strong> (a) Benefit for all residents against
+additional canopy area budget for eight strategies; grey band = random
+5th–95th percentile (500 draws). (b) Benefit at 200 ha. (c)
+Model-targeted ÷ each population rule; values &lt; 1 mean the AI ranking
+delivers less. (d) Benefit at 200 ha under planting caps 0.1, 0.2 and
+0.3.</figcaption>
+</figure>
+<h2 id="efficiency-and-environmental-equity-rq5-h5">5.7 Efficiency and
+environmental equity (RQ5, H5)</h2>
+<p>Targeting a vulnerable group raises that group’s benefit and lowers
+the total (Figure 9). <strong>H5 is supported at every budget for both
+groups.</strong></p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 26%" />
+<col style="width: 26%" />
+<col style="width: 26%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>200 ha</th>
+<th style="text-align: right;">All residents</th>
+<th style="text-align: right;">Residents 65+</th>
+<th style="text-align: right;">Below poverty</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Model-targeted (all), person-°C (per capita, °C)</td>
+<td style="text-align: right;">662,043 (0.416)</td>
+<td style="text-align: right;">81,588 (0.366)</td>
+<td style="text-align: right;">178,675 (0.488)</td>
+</tr>
+<tr class="even">
+<td>Model-targeted (65+)</td>
+<td style="text-align: right;">572,208 (0.359)</td>
+<td style="text-align: right;"><strong>103,762 (0.465)</strong></td>
+<td style="text-align: right;">119,856 (0.327)</td>
+</tr>
+<tr class="odd">
+<td>Model-targeted (poverty)</td>
+<td style="text-align: right;">568,835 (0.357)</td>
+<td style="text-align: right;">56,074 (0.251)</td>
+<td style="text-align: right;"><strong>236,869 (0.646)</strong></td>
+</tr>
+<tr class="even">
+<td>Population × heat</td>
+<td style="text-align: right;">695,368 (0.436)</td>
+<td style="text-align: right;">85,629 (0.384)</td>
+<td style="text-align: right;">188,702 (0.515)</td>
+</tr>
+<tr class="odd">
+<td>Population-first</td>
+<td style="text-align: right;">688,758 (0.432)</td>
+<td style="text-align: right;">86,103 (0.386)</td>
+<td style="text-align: right;">161,661 (0.441)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Gains and costs.</strong> Across budgets, 65+-targeting
+gains 19–54 % for residents 65+ at a cost of 11–14 % for all residents.
+Poverty-targeting gains 26–58 % for residents below poverty at a cost of
+5–14 %.</li>
+<li><strong>One group’s gain can be another’s loss.</strong> At 200 ha,
+65+-targeting reduces the poverty group’s benefit from 178,675 to
+119,856, and poverty-targeting reduces the 65+ benefit from 81,588 to
+56,074.</li>
+<li><strong>Different places.</strong> The three targets select largely
+different places: selected-cell Jaccard with the all-resident ranking is
+0.34 for 65+ and 0.33 for poverty.</li>
+<li><strong>Default ranking and older residents.</strong> Under the
+default (all-resident) ranking, residents 65+ receive less per-capita
+cooling than residents overall (0.366 vs 0.416 °C). Residents below
+poverty receive more (0.488 °C).</li>
+<li><strong>Group-specific strengths.</strong> Model-targeted places the
+largest share of all residents in cells with ≥ 0.5 °C of model-estimated
+cooling (18.1 %, against 16.8 % for both population rules). For the
+poverty group it beats Population-first, though not Population ×
+heat.</li>
+</ul>
+<figure>
+<img src="figures/fig09_equity.png"
+alt="Figure 9. Cooling efficiency and environmental equity. (a–c) Cells receiving canopy at 200 ha when the model-targeted ranking weights all residents, residents 65+ or residents below poverty; Jaccard = overlap with (a). (d) Per-capita model-estimated cooling by group for five strategies. (e) Gain for the target group against loss for all residents, relative to model-targeted (all), at 50–400 ha; dashed lines = the registered 5 % thresholds." />
+<figcaption aria-hidden="true"><strong>Figure 9. Cooling efficiency and
+environmental equity.</strong> (a–c) Cells receiving canopy at 200 ha
+when the model-targeted ranking weights all residents, residents 65+ or
+residents below poverty; Jaccard = overlap with (a). (d) Per-capita
+model-estimated cooling by group for five strategies. (e) Gain for the
+target group against loss for all residents, relative to model-targeted
+(all), at 50–400 ha; dashed lines = the registered 5 %
+thresholds.</figcaption>
+</figure>
+<h2 id="recommended-planting-areas">5.8 Recommended planting areas</h2>
+<p>Figure 10 maps the model-targeted 200 ha scenario: 1,030 cells across
+197 census tracts.</p>
+<ul>
+<li><strong>Agreement tiers.</strong> 430 cells (42 %) are also chosen
+by both population rules, 212 by one, and 388 only by the model-targeted
+ranking.</li>
+<li><strong>Concentration.</strong> The ten tracts receiving the most
+canopy (3.6–6.0 ha each) take 22 % of the canopy and 25 % of the benefit
+that falls in treated tracts.</li>
+<li><strong>Vulnerability.</strong> Seven of the ten have positive HVI
+scores.</li>
+</ul>
+<p>These cells are <strong>model recommendations for further
+study</strong>. They are not sites verified by engineering survey,
+land-ownership checks or field assessment of planting feasibility.</p>
+<figure>
+<img src="figures/fig10_recommended_areas.png"
+alt="Figure 10. Recommended planting areas (model-targeted, 200 ha). (a) Cells receiving canopy, coloured by agreement with the two population rules; numbered outlines = the ten tracts receiving the most canopy. (b) Canopy added in those tracts, model-estimated benefit in person-°C, and City HVI score. Recommendations are model outputs, not field-verified sites." />
+<figcaption aria-hidden="true"><strong>Figure 10. Recommended planting
+areas (model-targeted, 200 ha).</strong> (a) Cells receiving canopy,
+coloured by agreement with the two population rules; numbered outlines =
+the ten tracts receiving the most canopy. (b) Canopy added in those
+tracts, model-estimated benefit in person-°C, and City HVI score.
+Recommendations are model outputs, not field-verified
+sites.</figcaption>
+</figure>
+<h1 id="discussion">6. Discussion</h1>
+<p><strong>Does AI add planning value?</strong> Partly, and not in the
+way the project first hypothesised.</p>
+<ul>
+<li><strong>Ranking.</strong> For the question “where would a fixed area
+of new canopy cool the most residents’ land surfaces?”, the AI cooling
+estimate does not improve on ranking by residents, or by residents ×
+present heat. Cooling-only, which uses only the AI estimate, performs
+poorly, below even random siting at 200 ha. The decomposition locates
+the source of model-targeted siting’s advantage over heat-, HVI- and
+canopy-gap rules: almost all of it comes from the population term.</li>
+<li><strong>Where the model is useful.</strong> The model contributes
+elsewhere:
+<ul>
+<li>it quantifies how large the cooling might be, and how that compares
+with history;</li>
+<li>it shows that the 300 m neighbourhood, not the cell, carries most of
+the canopy signal;</li>
+<li>it makes equity trade-offs explicit in a common unit;</li>
+<li>it gives the highest share of residents ≥ 0.5 °C cooling, and an
+advantage for the poverty group over the plain population rule.</li>
+</ul>
+These are decision-support contributions, but they are smaller than “AI
+finds better sites”.</li>
+</ul>
+<p><strong>Why do the strategies differ?</strong> Three mechanisms
+explain most of the pattern:</p>
+<ol type="1">
+<li><strong>People are unevenly distributed.</strong> Philadelphia’s
+population is concentrated in rowhouse neighbourhoods. Strategies that
+ignore population (Hottest-first, Canopy-gap-first, Cooling-only) spend
+canopy on hot industrial land, parks or edges with few residents.</li>
+<li><strong>Local ranking ignores clustering.</strong> The ranking
+approximation assumes neighbouring canopy is fixed. The evaluation model
+rewards clusters, because neighbourhood canopy is its strongest canopy
+feature. Population-first happens to select a few large contiguous
+clusters, and its treated cells reach a higher mean model-estimated
+cooling than model-targeted (3.20 vs 2.89 °C at 200 ha). The gap narrows
+as budgets grow (ratio 0.85 at 50 ha, 0.97 at 400 ha), consistent with
+larger budgets creating clusters for every strategy.</li>
+<li><strong>Heat is an imperfect proxy for cooling potential.</strong>
+Hottest-first concentrates on cells where buildings dominate the
+neighbourhood. Its benefit falls as the cap rises (262k → 206k → 178k
+person-°C at 200 ha), possibly because a higher cap concentrates the
+budget in fewer hot cells with few residents.</li>
+</ol>
+<p>The second mechanism suggests that a cluster-aware optimiser could do
+better. This study deliberately did not tune the registered method after
+seeing results.</p>
+<p><strong>Why might the model overestimate cooling?</strong> Several
+explanations are consistent with the evidence, and the design cannot
+separate them:</p>
+<ul>
+<li><strong>Cross-sectional confounding.</strong> The model learns from
+spatial contrasts between leafy and non-leafy places. Those places also
+differ in housing age, lot size, soil moisture, irrigation and surface
+materials, which the nine features capture only partly. A spatial
+gradient between existing neighbourhoods need not equal the change from
+adding canopy to one place.</li>
+<li><strong>Young canopy.</strong> New canopy is often young, small and
+sparse. Canopy loss tends to remove mature trees, and the City’s 2018
+assessment described loss as an event and gain as a process. This
+matches the asymmetry net of the control.</li>
+<li><strong>Measurement differences.</strong> Landsat 5 (120 m thermal)
+and Landsat 8 (100 m) differ. Scene dates also differ between
+periods.</li>
+<li><strong>Mixed thermal pixels.</strong> Thermal pixels larger than
+100 m blur local contrasts.</li>
+</ul>
+<p>The monotone constraint is <em>not</em> the cause: the unconstrained
+model gives almost the same slope. But the constraint means that
+agreement in sign with history is partly built in, so the direction of
+the historical comparison is not independent evidence.</p>
+<p><strong>What the gap means.</strong> The model’s numbers should be
+read as <em>upper-leaning scenario estimates</em>, not expected
+outcomes. The illustrative E3-scaled scenario multiplies all benefits by
+0.551 (for example, model-targeted at 200 ha becomes about 365k
+person-°C). It leaves the ranking of strategies unchanged, so the
+comparative conclusions do not depend on the magnitude problem. Absolute
+benefits, however, should be presented as ranges, and the positive
+control a planner most needs, cooling from planted trees, remains weakly
+supported by this city’s history.</p>
+<p><strong>Efficiency and equity.</strong> Maximising the all-resident
+total does not automatically serve vulnerable groups.</p>
+<ul>
+<li><strong>Older residents lose out by default.</strong> Older
+residents receive less per-capita benefit than average under the default
+ranking.</li>
+<li><strong>Targeting has a price.</strong> Targeting a group raises its
+benefit substantially at a 5–14 % cost to the total.</li>
+<li><strong>Group targets conflict.</strong> Targeting one group can
+sharply reduce benefits for another.</li>
+</ul>
+<p>The appropriate weighting is a value judgement for the City and its
+communities, not a technical output. The contribution here is to
+quantify the trade-off on a common scale.</p>
+<p><strong>Constraints and scale.</strong> The recommended <em>strategy
+ranking</em> is robust to the planting cap, tie order and evaluation
+model. The recommended <em>cells</em> are not: a cap of 0.1 instead of
+0.2 changes roughly half of the selected cells. Planners should
+therefore read the maps as indicating neighbourhoods and clusters, with
+the agreement tiers in Figure 10 as a guide to robustness, rather than
+as parcel-level instructions. Results at 200 m have the same direction
+as at 100 m.</p>
+<p><strong>Relevance for Philadelphia’s green infrastructure
+planning.</strong> Three practical implications follow, each within the
+limits above:</p>
+<ol type="1">
+<li>A transparent rule that combines where people live with where it is
+hot (Population × heat) performed as well as or better than the
+model-based ranking. It needs no predictive model and is easy to
+communicate.</li>
+<li>Neighbourhood-scale canopy (300 m) matters more than single-cell
+canopy, which favours clustered, block-scale programmes over scattered
+planting.</li>
+<li>Programmes with explicit equity goals should state the efficiency
+they are willing to trade.</li>
+</ol>
+<p><strong>Contribution relative to heat mapping.</strong> Conventional
+heat maps describe current exposure. This project moves from <em>where
+it is hot</em> to <em>where added canopy might help most people</em>,
+and then tests that step:</p>
+<ul>
+<li>against simple rules, which turned out to be strong
+competitors;</li>
+<li>against history, which tempered the magnitude;</li>
+<li>for equity, which revealed a trade-off.</li>
+</ul>
+<p>The most useful finding may be negative: a sophisticated model-based
+ranking need not beat a well-chosen simple rule, and testing for this
+should be standard practice before AI-based siting is adopted.</p>
+<h1 id="limitations">7. Limitations</h1>
+<ol type="1">
+<li><strong>Prediction is not causation.</strong> The LST model learns
+spatial associations. Scenario outputs are counterfactual predictions
+under the model, not estimates of what planting would cause. <em>Effect
+on interpretation:</em> benefits are model-conditional. The historical
+comparison bounds plausibility but cannot identify causal effects; a
+quasi-experimental design (e.g. matched planting sites) or field
+measurement would be needed.</li>
+<li><strong>LST is not human heat exposure.</strong> Satellite LST
+measures surface skin temperature at the late-morning Landsat overpass.
+It is not near-surface air temperature, night-time temperature, or the
+heat people feel, which also depends on humidity, radiation, wind and
+behaviour (Voogt &amp; Oke, 2003). <em>Effect:</em> person-°C is a
+comparison index, not a health outcome. Benefits for air temperature are
+likely smaller, and for night-time heat possibly different.</li>
+<li><strong>Confounding in the historical comparison.</strong> Canopy
+change co-occurred with development, demolition and land-use change,
+which ΔNDBI captures only partly. The negative control’s −0.20 °C offset
+shows that non-canopy differences between periods are as large as the
+effects being measured. <em>Effect:</em> both the observed slope and the
+gain–loss asymmetry are uncertain beyond their statistical
+intervals.</li>
+<li><strong>Temporal mismatch.</strong> Canopy (2008, 2018 point years;
+U-Net 2025) is paired with LST windows (2007–11, 2016–20, 2021–24), ACS
+2018–22 and present-day building footprints. <em>Effect:</em> historical
+changes are attributed to the wrong time in some cells, and building
+change is not represented in the model features.</li>
+<li><strong>Overlap between validation and training.</strong> The
+period-A end of the historical comparison is the model’s training
+target, and sign agreement is guaranteed by the monotone constraint.
+<em>Effect:</em> only the magnitude is tested, and not fully
+independently. Out-of-fold estimates reduce but do not remove this.</li>
+<li><strong>Limits of spatial cross-validation.</strong> Even 4 km
+blocks share the city’s climate and urban form, and the model was not
+tested in another city. <em>Effect:</em> R² describes interpolation
+within Philadelphia, not transfer elsewhere.</li>
+<li><strong>Population allocation.</strong> Residents are spread by
+building footprint area, including non-residential buildings. Only
+night-time residential population is counted. <em>Effect:</em> benefits
+may be overstated in commercial and industrial areas and understate
+exposure where people work, study or travel.</li>
+<li><strong>Socio-economic definitions.</strong> “Below poverty” uses
+the tract poverty rate (universe: persons with poverty status
+determined) applied to mapped residents, and 65+ is a tract count spread
+the same way. Groups overlap. <em>Effect:</em> group benefits inherit
+tract-level smoothing and cannot capture within-tract variation.</li>
+<li><strong>Simplified planting feasibility.</strong> Plantable space is
+1 − canopy − buildings − water, capped at 20 pp per hectare. It ignores
+roads, sidewalks, utilities, soil, ownership, maintenance and cost.
+<em>Effect:</em> recommended cells are not feasible sites. Feasibility
+varies, and the cap changes roughly half of the selected cells.</li>
+<li><strong>Heuristic siting.</strong> Greedy ranking with a local
+approximation does not guarantee a globally optimal allocation and
+ignores clustering spill-over. <em>Effect:</em> the comparison is
+between registered heuristics; a cluster-aware optimiser might change
+the H4 conclusion.</li>
+<li><strong>Long-term canopy growth.</strong> Budgets assume canopy that
+has grown to full crown cover. Young trees take decades to reach it, and
+some die. <em>Effect:</em> benefits describe a distant steady state, not
+near-term change, consistent with the weak historical cooling from
+recent canopy gain.</li>
+<li><strong>Uncertainty of recommendations.</strong> Model error (RMSE
+1.66 °C), the cooling-magnitude gap, U-Net canopy error (cell MAE 0.028)
+and the cap all propagate into the selected cells. No probabilistic
+uncertainty map was produced. <em>Effect:</em> recommendations indicate
+areas, with agreement tiers as a partial robustness guide.</li>
+</ol>
+<h1 id="conclusion">8. Conclusion</h1>
+<p><strong>Answers to the research questions.</strong></p>
+<ul>
+<li><strong>RQ1.</strong> A LightGBM model of physical features predicts
+Philadelphia’s summer relative LST well in unseen areas (spatial-CV R²
+0.86, robust to block size).</li>
+<li><strong>RQ2.</strong> Its estimated cooling from canopy points in
+the same direction as 2008–2018 history but is about 1.8 times larger,
+and history supports cooling from added canopy only weakly.</li>
+<li><strong>RQ3.</strong> Under a fixed additional canopy area budget,
+model-targeted siting greatly outperforms heat-, HVI- and
+canopy-gap-based rules.</li>
+<li><strong>RQ4.</strong> Model-targeted siting does
+<strong>not</strong> outperform simple population-based rules at any
+budget, cap or tie order.</li>
+<li><strong>RQ5.</strong> Directing canopy toward residents 65+ or below
+poverty substantially raises their benefit at a measurable cost to the
+total.</li>
+</ul>
+<p><strong>Contributions.</strong> Technically, the project contributes
+a pre-registered, reproducible pipeline that combines U-Net canopy
+mapping, interpretable LST modelling, historical validation, budgeted
+siting, strategy decomposition and equity analysis. Scientifically, its
+main findings are:</p>
+<ul>
+<li>population distribution, not AI-estimated cooling, drives most of
+the estimated benefit;</li>
+<li>the model’s cooling magnitude should be treated as an upper-leaning
+scenario;</li>
+<li>efficiency and equity diverge.</li>
+</ul>
+<p>For planning and environmental justice, simple, transparent rules
+that combine residents and heat are strong defaults, and equity goals
+should be stated as explicit choices.</p>
+<p><strong>Future research.</strong></p>
+<ul>
+<li>cluster-aware optimisation of canopy allocation;</li>
+<li>quasi-experimental validation using records of actual tree
+plantings;</li>
+<li>air-temperature and night-time measurements;</li>
+<li>daytime population and building-use data;</li>
+<li>parcel-level feasibility screening;</li>
+<li>probabilistic uncertainty maps for recommendations.</li>
+</ul>
+<h1 id="references">References</h1>
+<p><strong>Literature</strong> (each verified against the publisher,
+PubMed or the journal record in December 2026)</p>
+<ul>
+<li>Bowler, D. E., Buyung-Ali, L., Knight, T. M., &amp; Pullin, A. S.
+(2010). Urban greening to cool towns and cities: A systematic review of
+the empirical evidence. <em>Landscape and Urban Planning</em>, 97(3),
+147–155. https://doi.org/10.1016/j.landurbplan.2010.05.006</li>
+<li>Hoffman, J. S., Shandas, V., &amp; Pendleton, N. (2020). The effects
+of historical housing policies on resident exposure to intra-urban heat:
+A study of 108 US urban areas. <em>Climate</em>, 8(1), 12.
+https://doi.org/10.3390/cli8010012</li>
+<li>Hsu, A., Sheriff, G., Chakraborty, T., &amp; Manya, D. (2021).
+Disproportionate exposure to urban heat island intensity across major US
+cities. <em>Nature Communications</em>, 12, 2721.
+https://doi.org/10.1038/s41467-021-22799-5</li>
+<li>Iungman, T., Cirach, M., Marando, F., et al. (2023). Cooling cities
+through urban green infrastructure: A health impact assessment of
+European cities. <em>The Lancet</em>, 401(10376), 577–589.
+https://doi.org/10.1016/S0140-6736(22)02585-5</li>
+<li>Ke, G., Meng, Q., Finley, T., Wang, T., Chen, W., Ma, W., Ye, Q.,
+&amp; Liu, T.-Y. (2017). LightGBM: A highly efficient gradient boosting
+decision tree. <em>Advances in Neural Information Processing
+Systems</em>, 30, 3146–3154.</li>
+<li>Lundberg, S. M., &amp; Lee, S.-I. (2017). A unified approach to
+interpreting model predictions. <em>Advances in Neural Information
+Processing Systems</em>, 30, 4765–4774.</li>
+<li>Lundberg, S. M., Erion, G., Chen, H., et al. (2020). From local
+explanations to global understanding with explainable AI for trees.
+<em>Nature Machine Intelligence</em>, 2(1), 56–67.
+https://doi.org/10.1038/s42256-019-0138-9</li>
+<li>McDonald, R. I., Biswas, T., Sachar, C., et al. (2021). The tree
+cover and temperature disparity in US urbanized areas: Quantifying the
+association with income across 5,723 communities. <em>PLoS ONE</em>,
+16(4), e0249715. https://doi.org/10.1371/journal.pone.0249715</li>
+<li>Pedregosa, F., Varoquaux, G., Gramfort, A., et al. (2011).
+Scikit-learn: Machine learning in Python. <em>Journal of Machine
+Learning Research</em>, 12, 2825–2830.</li>
+<li>Ploton, P., Mortier, F., Réjou-Méchain, M., et al. (2020). Spatial
+validation reveals poor predictive performance of large-scale ecological
+mapping models. <em>Nature Communications</em>, 11, 4540.
+https://doi.org/10.1038/s41467-020-18321-y</li>
+<li>Roberts, D. R., Bahn, V., Ciuti, S., et al. (2017). Cross-validation
+strategies for data with temporal, spatial, hierarchical, or
+phylogenetic structure. <em>Ecography</em>, 40(8), 913–929.
+https://doi.org/10.1111/ecog.02881</li>
+<li>Ronneberger, O., Fischer, P., &amp; Brox, T. (2015). U-Net:
+Convolutional networks for biomedical image segmentation. In <em>Medical
+Image Computing and Computer-Assisted Intervention – MICCAI 2015</em>,
+LNCS 9351, 234–241. https://doi.org/10.1007/978-3-319-24574-4_28</li>
+<li>Voogt, J. A., &amp; Oke, T. R. (2003). Thermal remote sensing of
+urban climates. <em>Remote Sensing of Environment</em>, 86(3), 370–384.
+https://doi.org/10.1016/S0034-4257(03)00079-8</li>
+<li>Ziter, C. D., Pedersen, E. J., Kucharik, C. J., &amp; Turner, M. G.
+(2019). Scale-dependent interactions between tree canopy cover and
+impervious surfaces reduce daytime urban heat during summer.
+<em>Proceedings of the National Academy of Sciences</em>, 116(15),
+7575–7580. https://doi.org/10.1073/pnas.1817561116</li>
+</ul>
+<p><strong>Data sources and documentation</strong></p>
+<ul>
+<li>City of Philadelphia (2019). <em>Tree Canopy Assessment Report</em>
+(2008–2018).
+https://www.phila.gov/media/20200210173518/Tree-Canopy-Assessment-Report-12-03-19.pdf</li>
+<li>City of Philadelphia, Philadelphia Parks &amp; Recreation. <em>PPR
+Tree Canopy: 2008–2018 Tree Canopy Change</em> (produced by the
+University of Vermont Spatial Analysis Laboratory). OpenDataPhilly.
+https://opendataphilly.org/datasets/ppr-tree-canopy/</li>
+<li>City of Philadelphia. <em>Heat Vulnerability by Census Tract</em>.
+OpenDataPhilly.
+https://opendataphilly.org/datasets/heat-vulnerability-by-census-tract/
+(index described at
+https://www.phila.gov/2019-07-16-heat-vulnerability-index-highlights-city-hot-spots/)</li>
+<li>Earth Resources Observation and Science (EROS) Center (2020).
+<em>Landsat 8-9 OLI/TIRS Level-2, Collection 2</em> [dataset]. U.S.
+Geological Survey. https://doi.org/10.5066/P9OGBGM6</li>
+<li>Earth Resources Observation and Science (EROS) Center (2020).
+<em>Landsat 4-5 TM Level-2, Collection 2</em> [dataset]. U.S. Geological
+Survey. https://doi.org/10.5066/P9IAXOVV</li>
+<li>U.S. Geological Survey. <em>How do I use a scale factor with Landsat
+Level-2 science products?</em>
+https://www.usgs.gov/faqs/how-do-i-use-scale-factor-landsat-level-2-science-products</li>
+<li>Microsoft Planetary Computer, STAC API (Landsat C2 L2, NAIP,
+Copernicus DEM GLO-30).
+https://planetarycomputer.microsoft.com/api/stac/v1</li>
+<li>Overture Maps Foundation. <em>Buildings</em> theme (release current
+on 30 November 2026). https://overturemaps.org</li>
+<li>U.S. Census Bureau. <em>American Community Survey 2018–2022 5-year
+estimates</em> (tables B01003, B01001, B17001), Census Data API;
+<em>2022 Cartographic Boundary File, census tracts
+(cb_2022_42_tract_500k)</em>.</li>
+</ul>
+<p><strong>Software.</strong> Python 3.11.18, LightGBM 4.7.0, PyTorch
+2.6.0, scikit-learn, SHAP, GeoPandas, rasterio, odc-stac. Exact versions
+of the final run are in <code>outputs/final/manifest.json</code>.</p>
+<h1 id="appendix-a.-original-and-extension-experiments">Appendix A.
+Original and extension experiments</h1>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Run</th>
+<th>Protocol</th>
+<th>Contents</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Run 1 (2026-11-30)</td>
+<td>original E0–E5</td>
+<td>U-Net, LST models, historical validation, 4 rules + random</td>
+<td>kept unchanged in <code>outputs/</code></td>
+</tr>
+<tr class="even">
+<td>Run 2a</td>
+<td>amendment A1</td>
+<td>budget correction, E6, E7</td>
+<td>superseded (budget tolerance failure, tie order)</td>
+</tr>
+<tr class="odd">
+<td>Run 2b</td>
+<td>amendment A1</td>
+<td>budget-exact allocation, 8 strategies + 2 equity variants, seeded
+ties</td>
+<td>reported, <code>outputs/run2/</code></td>
+</tr>
+<tr class="even">
+<td><strong>Run 3 (final)</strong></td>
+<td>amendment A2</td>
+<td>terminology; CV, historical-validation, cap, tie-order and
+evaluation-model robustness</td>
+<td><strong>final</strong>, <code>outputs/final/</code>, identical to
+run 2b where shared</td>
+</tr>
+</tbody>
+</table>
+<p>Run 3 changes the run 1 values only through the budget correction:
+model-targeted at 200 ha moved from 662,280 to 662,043 person-°C.
+Canopy-gap-first and HVI-first also change through the explicit tie
+rule. All upstream results (E1–E3) are identical across runs.</p>
+</body>
+</html>

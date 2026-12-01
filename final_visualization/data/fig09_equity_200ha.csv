@@ -1,0 +1,6 @@
+strategy,budget_ha,person-°C (all residents),per-capita cooling °C (all residents),share ≥0.5°C (all residents),person-°C (residents 65+),per-capita cooling °C (residents 65+),share ≥0.5°C (residents 65+),person-°C (residents below poverty),per-capita cooling °C (residents below poverty),share ≥0.5°C (residents below poverty),person-°C (all residents) E3-scaled scenario,person-°C (residents 65+) E3-scaled scenario,person-°C (residents below poverty) E3-scaled scenario
+Model-targeted,200,662042.6389,0.4155,0.1813,81588.3876,0.3655,0.1581,178675.1982,0.4875,0.2093,365056.5917,44988.6109,98523.1993
+Model-targeted (65+),200,572208.4585,0.3592,0.15,103761.5363,0.4648,0.1923,119856.1322,0.327,0.1382,315521.1724,57215.0955,66089.8083
+Model-targeted (poverty),200,568834.6651,0.357,0.1487,56073.8882,0.2512,0.1098,236868.6716,0.6463,0.2589,313660.8307,30919.6739,130611.6326
+Population × heat,200,695368.0354,0.4365,0.1683,85629.1207,0.3836,0.1468,188701.8926,0.5149,0.1989,383432.5315,47216.7095,104052.0137
+Population-first,200,688758.1664,0.4323,0.1683,86102.8792,0.3857,0.1453,161661.0613,0.4411,0.1735,379787.787,47477.9444,89141.4429

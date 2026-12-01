@@ -1,0 +1,78 @@
+claim,expected text,found in report
+benefit Population × heat 50 ha,"221,819",True
+benefit Population-first 50 ha,"216,974",True
+benefit Model-targeted 50 ha,"185,057",True
+benefit HVI first 50 ha,"68,229",True
+benefit Hottest first 50 ha,"45,525",True
+benefit Cooling-only 50 ha,"48,017",True
+benefit Canopy gap first 50 ha,"28,655",True
+benefit Random (5 seeds × 100) 50 ha,"41,059",True
+benefit Population × heat 100 ha,"402,109",True
+benefit Population-first 100 ha,"388,973",True
+benefit Model-targeted 100 ha,"358,116",True
+benefit HVI first 100 ha,"126,844",True
+benefit Hottest first 100 ha,"89,809",True
+benefit Cooling-only 100 ha,"77,322",True
+benefit Canopy gap first 100 ha,"58,801",True
+benefit Random (5 seeds × 100) 100 ha,"82,099",True
+benefit Population × heat 200 ha,"695,368",True
+benefit Population-first 200 ha,"688,758",True
+benefit Model-targeted 200 ha,"662,043",True
+benefit HVI first 200 ha,"268,461",True
+benefit Hottest first 200 ha,"206,475",True
+benefit Cooling-only 200 ha,"127,763",True
+benefit Canopy gap first 200 ha,"112,520",True
+benefit Random (5 seeds × 100) 200 ha,"164,530",True
+benefit Population × heat 400 ha,"1,189,385",True
+benefit Population-first 400 ha,"1,195,645",True
+benefit Model-targeted 400 ha,"1,161,000",True
+benefit HVI first 400 ha,"551,255",True
+benefit Hottest first 400 ha,"518,318",True
+benefit Cooling-only 400 ha,"230,950",True
+benefit Canopy gap first 400 ha,"160,797",True
+benefit Random (5 seeds × 100) 400 ha,"331,793",True
+Model-targeted all residents person-°C 200 ha,"662,043 (0.415)",False
+Model-targeted residents 65+ person-°C 200 ha,"81,588 (0.365)",False
+Model-targeted residents below poverty person-°C 200 ha,"178,675 (0.487)",False
+Model-targeted (65+) all residents person-°C 200 ha,"572,208 (0.359)",True
+Model-targeted (65+) residents 65+ person-°C 200 ha,"103,762 (0.465)",True
+Model-targeted (65+) residents below poverty person-°C 200 ha,"119,856 (0.327)",True
+Model-targeted (poverty) all residents person-°C 200 ha,"568,835 (0.357)",True
+Model-targeted (poverty) residents 65+ person-°C 200 ha,"56,074 (0.251)",True
+Model-targeted (poverty) residents below poverty person-°C 200 ha,"236,869 (0.646)",True
+Population × heat all residents person-°C 200 ha,"695,368 (0.436)",False
+Population × heat residents 65+ person-°C 200 ha,"85,629 (0.384)",True
+Population × heat residents below poverty person-°C 200 ha,"188,702 (0.515)",True
+Population-first all residents person-°C 200 ha,"688,758 (0.432)",True
+Population-first residents 65+ person-°C 200 ha,"86,103 (0.386)",True
+Population-first residents below poverty person-°C 200 ha,"161,661 (0.441)",True
+U-Net table IoU,0.528,True
+U-Net table F1,0.691,True
+U-Net table precision,0.763,True
+U-Net table recall,0.632,True
+U-Net table IoU,0.699,True
+U-Net table F1,0.823,True
+U-Net table precision,0.808,True
+U-Net table recall,0.838,True
+LGBM spatial R2,0.862,True
+NDVI R2,0.701,True
+random CV R2,0.878,True
+S R2,0.902,True
+linear M R2,0.801,True
+"cv robustness LightGBM M, spatial CV with 1 ",0.862,True
+"cv robustness LightGBM M, spatial CV with 2 ",0.856,True
+"cv robustness LightGBM M, spatial CV with 4 ",0.847,True
+"cv robustness LightGBM M, nested spatial CV ",0.862,True
+cv robustness LightGBM M without monotone co,0.864,True
+obs slope CI,"[−0.420, −0.218]",True
+model slope CI,"[−0.689, −0.613]",True
+obs slope CI,"[−0.420, −0.218]",True
+model slope CI,"[−0.689, −0.613]",True
+OOF slope,−0.654,True
+free slope,−0.643,True
+no NDBI,−0.386,True
+SHAP bldg_300m,1.59 °C,True
+SHAP canopy_300m,1.41 °C,True
+SHAP canopy,0.46 °C,True
+SHAP canopy_700m,0.43 °C,True
+SHAP elev,0.35 °C,True

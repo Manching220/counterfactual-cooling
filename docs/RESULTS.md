@@ -141,7 +141,7 @@ At 200 ha (person-°C; per-capita modelled surface cooling of the group in brack
 | Model-targeted (all) | 662,043 (0.416) | 81,588 (0.366) | 178,675 (0.488) |
 | Model-targeted (65+) | 572,209 (0.359) | **103,762 (0.465)** | 119,856 (0.327) |
 | Model-targeted (poverty) | 568,835 (0.357) | 56,074 (0.251) | **236,869 (0.646)** |
-| Population × heat | 695,368 (0.437) | 85,629 (0.384) | 188,702 (0.515) |
+| Population × heat | 695,368 (0.436) | 85,629 (0.384) | 188,702 (0.515) |
 | Population-first | 688,758 (0.432) | 86,103 (0.386) | 161,661 (0.441) |
 
 Share of each group living in cells with ≥ 0.5 °C modelled cooling (200 ha):

@@ -1,0 +1,13 @@
+hypothesis,budget_ha,comparison,model-targeted,other,ratio,group gain,all-resident loss,trade-off (>5% / >5%)
+H4,50,Model-targeted vs Population-first,185056.9733,216974.1849,0.8529,,,
+H4,50,Model-targeted vs Population × heat,185056.9733,221819.4251,0.8343,,,
+H4,50,Model-targeted vs Cooling-only,185056.9733,48017.3707,3.854,,,
+H4,100,Model-targeted vs Population-first,358115.6073,388972.7762,0.9207,,,
+H4,100,Model-targeted vs Population × heat,358115.6073,402108.5273,0.8906,,,
+H4,100,Model-targeted vs Cooling-only,358115.6073,77322.3202,4.6315,,,
+H4,200,Model-targeted vs Population-first,662042.6389,688758.1664,0.9612,,,
+H4,200,Model-targeted vs Population × heat,662042.6389,695368.0354,0.9521,,,
+H4,200,Model-targeted vs Cooling-only,662042.6389,127763.0385,5.1818,,,
+H4,400,Model-targeted vs Population-first,1160999.8993,1195644.6486,0.971,,,
+H4,400,Model-targeted vs Population × heat,1160999.8993,1189385.3826,0.9761,,,
+H4,400,Model-targeted vs Cooling-only,1160999.8993,230949.9772,5.0271,,,

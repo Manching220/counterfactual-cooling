@@ -1,0 +1,8 @@
+quantity,value
+cells with plantable capacity >1 pp,34789.0
+median plantable capacity (pp),20.0
+median local cooling at capacity (°C),0.4915587480243042
+90th pct local cooling at capacity (°C),1.0404647838467562
+median local cooling per +10 pp (°C),0.24608590732901814
+"cells receiving canopy, MT 200 ha",1030.0
+"cells with ≥0.5 °C model-estimated cooling, MT 200 ha",2162.0
