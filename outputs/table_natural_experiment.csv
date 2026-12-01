@@ -1,0 +1,7 @@
+quantity,estimate,95% CI
+observed ΔLST per +10 pp canopy (controls ΔNDBI),-0.359,"[-0.420, -0.218]"
+model-predicted ΔLST per +10 pp canopy,-0.652,"[-0.689, -0.613]"
+"correlation(predicted Δ, observed Δ), all cells",0.277,
+negative control: mean observed Δ where |Δcanopy|<1 pp (n=12721),-0.19714744,± 0.018 (naive)
+cells with ≥5 pp gain / ≥5 pp loss,1883 / 4989,
+E3 judgement (protocol rules),partly consistent,rescale 0.551

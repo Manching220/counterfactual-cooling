@@ -19,9 +19,17 @@ Each run gets one dated entry: environment, what was checked (E0), choices made 
 - outputs/manifest.json sha256: ____
 ```
 
-### Run 1 (local, Windows, RTX 3060 Laptop 6 GB) — 2026-11-30, in progress
+### Run 1 (local, Windows, RTX 3060 Laptop 6 GB) — 2026-11-30, completed (run5)
 - run2: stopped at canopy step. Two bugs were found and fixed in commit d32fee2:
   - Clear-scene filter: cloudy pixels were excluded from the denominator, so every scene passed.
   - Class-field detection: pandas string dtype was not recognised.
 - run3 after the fix: Landsat scenes kept A 12/17, B 11/16, C 13/23. `CLASS_FIELD` = CLASS_NAME (No Change 313,100 / Loss 214,961 / Gain 137,687 polygons). Canopy 2008 20.1 %, 2018 18.9 %. Overture buildings 548,292, height known for 98 %.
 - run3 then stopped at the population step: the Census API now requires a key. Switched to the SVI 2022 fallback (DATA_SPEC amendment).
+- run4 completed with an HVI field mis-detected as `hsi_score` and SVI population. Fixed in 9b8eb1d and 2b7be1d. run4 outputs are kept locally in `run/outputs_run4` and are **not** the reported results.
+- run5 (**reported run**), code 2b7be1d: population from the ACS Census API (key set locally in `run.bat`, never committed). `HVI_FIELD` = hvi_score. NAIP, U-Net and Landsat caches were reused from run4 (NAIP completion markers added by hand after verifying both mosaics finished). PIPELINE_EXIT 0. Manifest: 24 inputs, 24 outputs.
+- Only the HVI-first and population-weighted numbers differ between run4 and run5. HVI-first at 200 ha: 230,579 (hsi_score) → 269,022 (hvi_score). All other judgements are unchanged.
+- Environment notes:
+  - `KMP_DUPLICATE_LIB_OK=TRUE` (OpenMP clash between torch and LightGBM on Windows).
+  - After a successful run, conda's batch wrapper can print "'capture-output' is not recognized" (exit 9009). This is harmless; the pipeline had already finished and written its outputs.
+  - `CLASS_FIELD` shows `null` in the manifest because the canopy raster was read from cache. The detected field was `CLASS_NAME`.
+- E1: U-Net used. E3: partly consistent (rescale 0.551); negative control −0.197 °C (not ≈ 0, see RESULTS.md). H3: supported at all budgets.

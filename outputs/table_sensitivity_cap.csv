@@ -1,0 +1,7 @@
+DELTA_MAX,strategy,"person-°C (all, 200 ha)",overlap of model-targeted cells with DELTA_MAX=0.2
+0.1,Hottest first,262095.5,
+0.1,Model-targeted,563439.0,0.39
+0.2,Hottest first,206551.7,
+0.2,Model-targeted,662280.1,1.0
+0.3,Hottest first,178408.1,
+0.3,Model-targeted,671458.6,0.65

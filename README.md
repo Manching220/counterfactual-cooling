@@ -36,10 +36,19 @@ NAIP ─► U-Net canopy (2 m) ─────────┘                   
 |---|---|
 | Research design, data spec, experiment protocol | written and committed **before** any model output ([docs/](docs/)) |
 | Pipeline notebook | committed ([notebooks/counterfactual_cooling.ipynb](notebooks/counterfactual_cooling.ipynb)) |
-| First full run | pending |
-| Results and report | pending ([report/](report/)) |
+| First full run | **done** — run 1 (local, RTX 3060 Laptop), 2026-11-30; outputs and manifest in [outputs/](outputs/), log in [docs/RUN_LOG.md](docs/RUN_LOG.md) |
+| Results | [docs/RESULTS.md](docs/RESULTS.md) |
+| Report | template in [report/](report/) — interpretation to be written |
 
-Numbers in this README are added only after a full run, together with the run manifest (`outputs/manifest.json`).
+## Key results (run 1)
+
+| | result | protocol judgement |
+|---|---|---|
+| E1 canopy segmentation | U-Net test IoU **0.699** vs NDVI threshold 0.528; cell-fraction R² 0.968 (test blocks) | U-Net used for 2025 canopy |
+| E2 LST model (RQ1) | spatial-CV R² **0.862** (RMSE 1.66 °C) vs NDVI-only linear 0.701; random-CV R² 0.878 | H1 supported |
+| E3 natural experiment (RQ2) | observed **−0.36 °C** [−0.42, −0.22] vs predicted −0.65 °C [−0.69, −0.61] per +10 pp canopy; negative control −0.20 °C | **partly consistent** → benefits also reported × 0.55 |
+| E4 siting (RQ3), 200 ha | model-targeted **662k** person-°C vs HVI-first 269k, hottest-first 207k, canopy-gap 113k, random 164k (p95 172k) | H3 supported at all four budgets |
+| E5 sensitivity | 200 m grid R² 0.872; period transfer to 2021–24 R² 0.882; model-targeted beats hottest-first for planting caps 0.1/0.2/0.3 | direction robust |
 
 ## Run
 

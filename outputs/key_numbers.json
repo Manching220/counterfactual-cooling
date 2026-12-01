@@ -1,0 +1,13 @@
+{
+ "Landsat scenes kept (A / B / C)": "[12, 11, 13]",
+ "U-Net test IoU vs NDVI baseline IoU": "(np.float64(0.699), np.float64(0.528))",
+ "U-Net cell R\u00b2 (calibrated, test blocks)": "0.968",
+ "LST model spatial R\u00b2 (LightGBM M) vs NDVI-only linear": "(np.float32(0.862), np.float32(0.701))",
+ "random-CV R\u00b2 (leakage) for LightGBM M": "0.878",
+ "observed vs predicted \u0394LST per +10 pp canopy": "(np.float64(-0.359), np.float64(-0.652))",
+ "negative-control mean \u0394": "-0.197",
+ "E1 U-Net used for present canopy": "True",
+ "E3 judgement": "partly consistent",
+ "H3 supported at budgets": "{50: True, 100: True, 200: True, 400: True}",
+ "200 ha: model-targeted / hottest / HVI / gap / random (person-\u00b0C)": "[np.float64(662280.1), np.float64(206551.7), np.float64(269021.8), np.float64(112902.5), np.float64(164397.4)]"
+}

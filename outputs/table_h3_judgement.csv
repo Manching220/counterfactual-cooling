@@ -1,0 +1,5 @@
+budget_ha,model-targeted,best rule,best rule value,random p95,H3 supported
+50,185052.9,HVI first,68301.9,45053.8,True
+100,358513.1,HVI first,126868.1,88465.0,True
+200,662280.1,HVI first,269021.8,172427.6,True
+400,1161086.4,HVI first,551141.8,344916.2,True
