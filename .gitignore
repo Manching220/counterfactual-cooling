@@ -1,0 +1,12 @@
+data/raw/
+data/processed/
+*.npy
+*.npz
+*.tif
+*.gpkg
+*.parquet
+*.geojson
+*.pt
+.ipynb_checkpoints/
+__pycache__/
+.env*

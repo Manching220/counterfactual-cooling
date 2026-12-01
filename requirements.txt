@@ -1,0 +1,9 @@
+# Colab already provides numpy, pandas, geopandas, scipy, scikit-learn, matplotlib and torch.
+rasterio
+odc-stac
+pystac-client
+planetary-computer
+lightgbm
+shap
+overturemaps
+pyogrio
