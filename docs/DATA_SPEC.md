@@ -33,3 +33,8 @@ A cell is analysed if it is inside the city, has valid relative LST in periods A
 
 - **2026-11-30 — D7 population source.** The Census API now requires a key. Without `CENSUS_API_KEY`, tract population, residents 65+ and the poverty share come from the CDC/ATSDR SVI 2022 Pennsylvania file (`E_TOTPOP`, `E_AGE65`, `E_POV150`). SVI 2022 republishes the same ACS 2018–2022 estimates. Its poverty measure is **below 150 % of the poverty line**, not 100 %. The source used is recorded in `manifest.json` (`POP_SOURCE`).
 - **2026-11-30 — local run environment.** On Windows, PyTorch and LightGBM load different OpenMP runtimes. The local launcher sets `KMP_DUPLICATE_LIB_OK=TRUE`. This is a known workaround and is noted as a limitation.
+- **2026-12-01 — population group definitions (for E7).** Run 1 and run 2 use the Census API:
+  - residents 65+ = sum of B01001 age 65+ cells (male 020–025, female 044–049);
+  - poverty = B17001_002 / B17001_001 (below 100 % of the poverty line; universe: persons with poverty status determined), applied to the dasymetrically mapped residents of each tract.
+  
+  The SVI fallback defines 65+ the same way (`E_AGE65`) but measures poverty at **150 %** of the line (`E_POV150`), so results from the two sources are not directly comparable for the poverty group. Groups overlap (older residents in poverty) and are never added together.

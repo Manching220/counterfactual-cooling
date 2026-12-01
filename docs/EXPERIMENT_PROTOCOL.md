@@ -56,4 +56,34 @@ After the run, `scripts/freeze_manifest.py` writes SHA-256 hashes of the cached 
 
 ## Amendments
 
-*(none yet)*
+### A1 — 2026-12-01: extension after run 1 (registered before any extension result exists)
+
+Run 1 (commit 389e4ca, `outputs/` root) is the original study and is not changed. The items below are an **extension designed after seeing run 1 results**. They are reported as such: exploratory relative to the original protocol, but with their rules fixed here before run 2.
+
+**A1.1 Budget correction (applies to every strategy in run 2).** In run 1, `choose()` added whole cells until the budget was reached, so the last cell could overshoot (e.g. 200.2 ha for 200 ha). From run 2 on:
+- The last cell receives only the remaining budget, and the final effect uses the canopy actually allocated per cell.
+- Checks reported in `table_budget_compliance.csv`: total added ≤ budget + 1e-6 ha; per-cell addition ≤ plantable capacity; canopy ≤ 1.
+- Ranking uses the local approximation (own-cell change, context held fixed). Evaluation always uses the full model with recomputed 300 m / 700 m context (spill-over). The two are never mixed.
+
+**A1.2 E6 — what drives the model-targeted advantage.** Three strategies are added to the five of run 1, giving eight in all. All use the same candidates, budget, plantable cap, population and evaluation.
+- *Population-first:* residents in the 3×3 neighbourhood. This is the same population term as model-targeted.
+- *Cooling-only:* model-predicted local cooling per unit of added canopy, with no population term.
+- *Population × heat:* residents in the 3×3 neighbourhood × percentile rank of present LST among candidate cells (0–1). No counterfactual prediction is used.
+
+Model-targeted is by construction population term × cooling term, so these three isolate its parts.
+
+Random uses 5 seeds (0–4) × 100 draws per budget. The mean, SD, 5th and 95th percentiles are reported per seed and pooled.
+
+**H4 (AI adds value beyond population):** supported at a budget if model-targeted exceeds both population-first and population × heat in person-°C (all residents), using full evaluation. Reported for every budget, whatever the outcome. No strategy is removed.
+
+**A1.3 E7 — equity-oriented targeting.** Model-targeted is run with three population terms in the ranking: all residents, residents 65+, and residents below the poverty line. Population definitions are recorded in DATA_SPEC: run 2 uses ACS 2018–2022 via the Census API, 65+ from B01001, and poverty below 100 % of the line from B17001; the poverty count is the tract poverty rate × mapped residents. The groups overlap and are never summed.
+
+For every strategy (eight plus two equity variants) and every budget, the run reports:
+- person-°C for all residents, residents 65+ and residents below poverty;
+- per-capita modelled surface cooling for each group (person-°C ÷ the group's city total);
+- the share of each group living in cells with ≥ 0.5 °C modelled cooling;
+- at 200 ha, the selected cells (GeoPackage) and the pairwise Jaccard overlap of selected cells.
+
+**H5 (efficiency–equity trade-off):** for the 65+ and poverty groups, compare person-°C under the group-targeted variant with that under model-targeted (all residents). A trade-off exists if the group-targeted variant gains more than 5 % for its group while losing more than 5 % for all residents. The 5 % threshold is declared here, before results.
+
+**A1.4 Reporting.** Benefits are also shown rescaled by the E3 factor (0.551 in run 1). Run 2 writes to `outputs/run2/` and does not overwrite run 1.
