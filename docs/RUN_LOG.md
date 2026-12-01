@@ -62,3 +62,10 @@ Each run gets one dated entry: environment, what was checked (E0), choices made 
 - Code 5bef0aa adds section 16 (`COOLING_FIGDATA=1`), which writes arrays for the report figures to `figure_data/`. It adds no experiment and changes no result. Output folder `run/outputs_figdata`, log `run9.log`, PIPELINE_EXIT 0.
 - Checked against run 3: inputs identical; every table, raster and `key_numbers.json` identical (SHA-256). Three files differ: `fig_shap.png` (rendering), and two GeoPackages, whose bytes change because they store file timestamps.
 - Report figures: `final_visualization/`. Report consistency check: `report/CONSISTENCY_CHECK.md`. One documentation fix: Population × heat per-capita cooling for all residents at 200 ha is 0.436, not 0.437 (`docs/RESULTS.md`).
+
+
+### Scope revision A3: recommendation maps (no new run) — 2026-12-01
+
+- Inputs: the run-3 figure-data export (`grids_100m.npz`, `tracts.gpkg`) and OpenDataPhilly neighbourhood polygons (`open-geo-data/philadelphia-neighborhoods`, 159 polygons, retrieved 2026-12-01; saved to `final_visualization/gis/philadelphia_neighborhoods.geojson`).
+- Check: person-°C recomputed from the saved 200 ha grids equals `table_siting_strategies.csv` for all seven deterministic strategies (e.g. Population × Heat 695,368.04; Model-targeted 662,042.64).
+- Outputs: `final_visualization/figures/` v2 figure set, `final_visualization/data/v2/`, `final_visualization/gis/` v2 layers, and the code in `final_visualization/code/figure_notebook_v2.ipynb`. Models and `outputs/final/` are unchanged.

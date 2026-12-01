@@ -271,3 +271,35 @@ Interpretation of the evidence:
 - **Rasters** (100 m, EPSG:32618): `lst_now.tif`, `canopy_now.tif`, `cooling_potential.tif` (model-estimated local LST cooling at +20 pp), `cooling_model_targeted_200ha.tif`.
 - **Vector:** `priority_cells_200ha.gpkg` (recommended cells, model-targeted, 200 ha), `siting_cells_200ha_all_strategies.gpkg` (all strategies); table `priority_tracts_200ha.csv`.
 - **Tables:** `table_unet_test`, `table_unet_cell_agreement`, `table_lst_model_cv`, `table_cv_robustness`, `table_shap_importance`, `table_historical_validation`, `table_historical_validation_robustness`, `table_score_ties`, `table_siting_strategies`, `table_random_seeds`, `table_budget_compliance`, `table_h3_judgement`, `table_hypotheses_ext`, `table_h4_robustness`, `table_equity_strategies`, `table_strategy_overlap_200ha`, `table_sensitivity_model`, `table_sensitivity_cap`, `table_sensitivity_tie_order`, `table_sensitivity_eval_model` (all `.csv`), plus `unet_tile_split.csv`, `key_numbers.json`, `manifest.json`.
+
+
+# Scope revision A3 (2026-12-01): results as reported in the final report v2
+
+> No new run. A3 regroups the research questions and adds maps made from the saved run-3 200 ha allocations. All earlier sections above stay as recorded. Group-targeted siting (E7/H5) is archived as exploratory analysis.
+
+| A3 research question | answer | hypotheses |
+|---|---|---|
+| RQ1 temperature prediction | LightGBM spatial-CV R² 0.862, RMSE 1.66 °C; robust to 2/4 km blocks and nested CV. Random forest is close (0.859) | H1 supported |
+| RQ2 cooling potential and historical validation | model −0.652 vs history −0.359 °C per +10 pp (≈ 1.8×), same direction, CIs do not overlap; local cooling at full capacity median 0.49 °C | H2 partly consistent |
+| RQ3 tree planting site selection | 200 ha: Population × Heat 695,368 > Population-first 688,758 > Model-targeted 662,043 person-°C ≫ HVI-first, Hottest-first, Random, Cooling-only, Canopy-gap | H3 supported; H4 not supported |
+
+## Recommended planting locations (`final_visualization/data/v2/`, `final_visualization/gis/`)
+
+- **Population × Heat, 200 ha.** 1,005 cells, 58 neighbourhoods, 124 census tracts. Top 10 neighbourhoods receive 56.5 % of the benefit and 53.6 % of the canopy.
+  - Leading neighbourhoods by benefit: Lower Moyamensing 67,352 person-°C (15.8 ha), Cobbs Creek 57,234 (17.0 ha), Upper Kensington 56,641 (16.4 ha), Whitman, Rittenhouse, Hunting Park, West Passyunk, Olney, East Passyunk, Haddington.
+  - Benefit inside selected cells is 540,746 of 695,368 person-°C (78 %); the rest is spill-over.
+- **Selected-cell characteristics** (mean over cells, `selected_cell_characteristics_200ha.csv`).
+
+  | cells | LST °C | canopy % | residents/ha |
+  |---|---|---|---|
+  | all analysed | 39.7 | 19.5 | 45 |
+  | Population × Heat | 44.0 | 6.2 | 159 |
+  | Population-first | 42.7 | 8.0 | 169 |
+  | Model-targeted | 43.7 | 4.2 | 152 |
+  | Hottest-first | 46.5 | 3.4 | 48 |
+
+- **Leading-strategy agreement.**
+  - Jaccard: Population × Heat–Population-first 0.456; Population × Heat–Model-targeted 0.400; Population-first–Model-targeted 0.318.
+  - 430 cells are chosen by all three, 411 by two and 927 by one (union 1,768).
+  - Lower Moyamensing, Upper Kensington, Whitman and Rittenhouse are in the top five neighbourhoods under all three strategies.
+- Neighbourhood polygons: OpenDataPhilly *open-geo-data* (159 polygons), used only for naming and summaries.

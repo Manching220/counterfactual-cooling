@@ -107,3 +107,24 @@ Run 1 (`outputs/`) and run 2b (`outputs/run2/`) are not changed. A2 adds no new 
 **Robustness rule.** A conclusion is called *robust* if its direction holds in every A2.3–A2.5 variation, *fragile* otherwise. H4 is reported per variation whatever the outcome.
 
 **Final version.** Run 3 writes to `run/outputs_final` → repository `outputs/final/`, with its manifest. It is the version the report uses; run 1 and run 2b stay as records. After run 3, no new model or experiment is added unless a critical error is found.
+
+
+### A3 — 2026-12-01: scope revision for the final report and presentation (made after all results were known)
+
+**When and why.** A3 was written on 2026-12-01, after run 3 (the final version) and after every result in `outputs/final/` was known. The author decided to focus the project on one planning question: *where should Philadelphia plant trees to maximize population-weighted cooling benefits for residents?* The amendment changes how the research is grouped and reported. It changes no model, data, hypothesis, decision rule or result, and it is not presented as part of the original design.
+
+**A3.1 Research questions regrouped.**
+
+| A3 research question | registered questions and hypotheses it reports |
+|---|---|
+| RQ1 Urban surface temperature prediction | original RQ1 / H1 |
+| RQ2 Cooling potential and historical validation | original RQ2 / H2 (E3), plus the cooling-potential maps of run 3 |
+| RQ3 Tree planting site selection | original RQ3 / H3 and extension RQ4 / H4 (A1) |
+
+H1–H4 keep their wording, decision rules and verdicts (H1 supported; H2 partly consistent; H3 supported; H4 not supported).
+
+**A3.2 Equity extension archived.** E7 / RQ5 / H5 (group-targeted variants for residents 65+ and below poverty; amendment A1) is removed from the main research line and kept as an *archived exploratory analysis*. Its code, tables (`table_equity_strategies.csv`, `table_hypotheses_ext.csv`) and figures stay in the repository unchanged, and the report shows them only in an appendix. HVI-first stays one of the eight strategies, as a planning baseline.
+
+**A3.3 Model comparison moved to the appendix.** The five-model LST comparison (E2) is unchanged, but the report and slides show only the LightGBM scenario model in the main text. Random forest performs almost as well (spatial R² 0.859 vs 0.862); LightGBM is kept because it supports the monotone constraint.
+
+**A3.4 Recommendation maps from saved outputs.** New maps and tables for the three leading strategies at 200 ha (Population × Heat, Population-first, Model-targeted) were made from the saved run-3 grids (`add200__*`, `eff200__*` in the figure-data export). No model was retrained and no allocation was re-run. The saved grids reproduce the run-3 benefits exactly. Neighbourhood names come from the OpenDataPhilly *open-geo-data* Philadelphia neighbourhood polygons (159 polygons, retrieved 2026-12-01), used only to name and summarize areas: each cell is assigned to the polygon containing its centre.

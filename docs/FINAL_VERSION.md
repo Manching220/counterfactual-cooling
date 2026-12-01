@@ -2,6 +2,15 @@
 
 This file records the version that the report and presentation use. After it, no new model or experiment is added unless a critical error is found (protocol amendment A2).
 
+## Scope revision A3 (2026-12-01)
+
+The research version above is unchanged. Amendment A3 changes only how results are grouped and reported:
+- three research questions;
+- group-targeted siting archived;
+- model comparison moved to an appendix.
+
+It also adds maps and tables for the three leading strategies, built from the saved run-3 200 ha grids; these reproduce the run-3 benefits exactly. The report v2 (`report/final_report.*`), `final_visualization/` v2 files and `presentation/` follow A3. The earlier report is in `report/archive_v1/`.
+
 ## Identity
 
 | item | value |

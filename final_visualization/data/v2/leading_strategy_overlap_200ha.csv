@@ -1,0 +1,8 @@
+pair,value
+Jaccard PxH–PF,0.456
+Jaccard PxH–MT,0.4
+Jaccard PF–MT,0.318
+cells chosen by all three,430.0
+by two,411.0
+by one,927.0
+union,1768.0

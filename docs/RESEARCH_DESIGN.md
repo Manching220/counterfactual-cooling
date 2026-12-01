@@ -43,6 +43,8 @@ The benefits are model-estimated land surface cooling, not air temperature or fe
 
 Amendment A1 added H4 (does the model add value beyond population rules?) and H5 (efficiency–equity trade-off); amendment A2 added robustness checks only. Each hypothesis can fail. The protocol ([EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROTOCOL.md)) fixes how each one is judged before results exist.
 
+**Scope revision A3 (2026-12-01, after all results).** For the final report and presentation the questions are regrouped as RQ1 temperature prediction (H1), RQ2 cooling potential and historical validation (H2), and RQ3 tree planting site selection (H3, H4). H5 / equity targeting is kept as an archived exploratory analysis. Hypotheses and decision rules above are unchanged; see amendment A3 in [EXPERIMENT_PROTOCOL.md](EXPERIMENT_PROTOCOL.md).
+
 ## 4. Why these methods
 
 | need | method | course link | alternative considered |

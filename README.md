@@ -1,41 +1,42 @@
 # Counterfactual Cooling
 
-**Where would new tree canopy cool the most vulnerable Philadelphians?**
+**Where should Philadelphia plant trees to maximize cooling benefits for residents?**
 
-Most urban-heat studies answer *where it is hot*. A planting programme also asks *where might added canopy give the largest land surface cooling for the most residents?* This project answers that as a **hypothetical intervention scenario analysis based on a predictive model**. It does four things:
+This project is a **model-based scenario analysis for urban tree planting site selection**. Heat maps show *where it is hot*. A planting programme also needs to know *where added canopy would lower land surface temperature for the most residents*. Here, *cooling benefit* means the population-weighted, model-estimated land surface cooling (person-°C = Σ residents × max(0, model-estimated LST decrease)). It is an index for comparing scenarios, not felt temperature or a health outcome. The project:
 
-1. Maps present-day canopy from NAIP aerial imagery with a U-Net.
-2. Learns how canopy, buildings, water and terrain relate to summer land surface temperature (LST) at 100 m.
-3. Checks how far historical observations of canopy change in 2008–2018 support the size of the model-estimated cooling (historical observational validation).
-4. Compares siting strategies under the same additional canopy area budget, scored by the population-weighted land surface cooling benefit (person-°C).
+1. maps present-day tree canopy from NAIP aerial imagery with a **U-Net** (canopy mapping model);
+2. predicts summer relative land surface temperature (LST) on a 100 m grid with **LightGBM** (temperature prediction model) from nine urban environmental features;
+3. estimates cooling under hypothetical added canopy (counterfactual scenarios) and compares it with 2008–2018 history (historical observational validation);
+4. compares **eight planting strategies** under the same additional canopy area budget (50–400 ha) and maps the recommended locations.
 
-**What it does not claim.** It keeps three things apart:
-- predictive accuracy (strong);
-- scenario plausibility (partly supported by history);
-- causal identification (not established).
+Machine learning is a tool here. The **model-targeted strategy** is a scoring rule designed by the researcher (residents × model-estimated cooling per unit canopy). It is not a trained ranking model or an AI agent, and no strategy is a global optimum.
 
-LST is not air temperature or felt heat. Person-°C (Σ estimated residents × max(0, model-estimated LST decrease)) is an index for comparing scenarios. The budget is hypothetical long-term canopy area, not money.
+**What it does not claim.** Predictive accuracy is strong. The scenario magnitudes are only partly consistent with history, and causation is not established. The recommended locations are preliminary, not field-verified.
 
-**Final research version:** commit `b881a2d` (tag `v1.0-final`), outputs in [outputs/final/](outputs/final/), record in [docs/FINAL_VERSION.md](docs/FINAL_VERSION.md).
+**Versions.**
+- **Final research version** (models and experiments): commit `b881a2d`, outputs in [outputs/final/](outputs/final/), record in [docs/FINAL_VERSION.md](docs/FINAL_VERSION.md).
+- **Scope revision A3** (2026-12-01): three research questions; the equity extension is archived; recommendation maps are made from the saved 200 ha allocations. See [docs/EXPERIMENT_PROTOCOL.md](docs/EXPERIMENT_PROTOCOL.md).
 
 *AI for Urban Sustainability (University of Pennsylvania), final project.*
 
-## Research questions
+## Research questions (after amendment A3)
 
 | | question | answered by |
 |---|---|---|
-| RQ1 | How well do physical properties explain summer LST under spatial cross-validation, compared with simple baselines? | `table_lst_model_cv.csv`, `fig_shap.png` |
-| RQ2 | Does the model-estimated LST cooling per +10 pp canopy agree with the observed 2008→2018 change (historical observational validation, with a negative control)? | `table_historical_validation.csv` |
-| RQ3 | Under a fixed additional canopy area budget, how does model-targeted siting compare with siting by heat, HVI, canopy gap, population (H4) or at random, for all residents, residents 65+ and residents below poverty (H5)? | `table_siting_strategies.csv`, `table_hypotheses_ext.csv` |
+| RQ1 | How accurately can urban environmental features predict land surface temperature in Philadelphia? (H1) | `table_lst_model_cv.csv`, `table_cv_robustness.csv` |
+| RQ2 | How much cooling could additional tree canopy provide, and how consistent are model estimates with historical observations? (H2) | `table_historical_validation*.csv`, `cooling_potential.tif` |
+| RQ3 | Which planting strategies provide the greatest population-weighted cooling benefits under a fixed canopy-area budget? (H3, H4) | `table_siting_strategies.csv`, `table_h4_robustness.csv`, [final_visualization/](final_visualization/) maps |
+
+The original RQ3/RQ4 are merged into RQ3. RQ5/H5 (group-targeted siting) is kept as an archived exploratory analysis (`table_equity_strategies.csv`). Hypotheses and decision rules are unchanged.
 
 ## Pipeline
 
 ```
 Landsat C2 L2 (3 periods) ─┐
-PPR canopy 2008/2018 ──────┼─► 100 m grid ─► LST model (LightGBM, monotone canopy) ─► SHAP
+PPR canopy 2008/2018 ──────┼─► 100 m grid ─► LightGBM LST model (monotone in canopy)
 Overture buildings, DEM ───┤        │                    │
-ACS population, City HVI ──┘        │                    ├─► historical observational validation 2008→2018 (+ negative control)
-NAIP ─► U-Net canopy (2 m) ─────────┘                    └─► hypothetical canopy scenarios ─► budgeted siting (8 strategies + 2 equity variants + random)
+ACS residents, City HVI ───┘        │                    ├─► historical observational validation 2008→2018 (+ negative control)
+NAIP ─► U-Net canopy (2 m) ─────────┘                    └─► canopy scenarios ─► 8 siting strategies (50–400 ha) ─► recommended locations
                                                                                      └─► sensitivity (grid, period, cap, tie order, eval model, CV blocks)
 ```
 
@@ -44,27 +45,24 @@ NAIP ─► U-Net canopy (2 m) ─────────┘                   
 | step | status |
 |---|---|
 | Research design, data spec, experiment protocol | written and committed **before** any model output ([docs/](docs/)) |
-| Pipeline notebook | committed ([notebooks/counterfactual_cooling.ipynb](notebooks/counterfactual_cooling.ipynb)) |
-| First full run | **done** — run 1 (local, RTX 3060 Laptop), 2026-11-30; outputs and manifest in [outputs/](outputs/), log in [docs/RUN_LOG.md](docs/RUN_LOG.md) |
-| Results | [docs/RESULTS.md](docs/RESULTS.md) |
-| Extension (amendment A1, run 2b) | strategy decomposition (E6) and equity targeting (E7); outputs in [outputs/run2/](outputs/run2/) |
-| Rigour review + final run (amendment A2, run 3) | terminology, robustness checks; **final version** in [outputs/final/](outputs/final/), [docs/FINAL_VERSION.md](docs/FINAL_VERSION.md) |
-| Final report | [report/final_report.pdf](report/final_report.pdf) (source `final_report.md`), consistency check in [report/CONSISTENCY_CHECK.md](report/CONSISTENCY_CHECK.md) |
-| Final figures, maps, GIS | [final_visualization/](final_visualization/) with [FIGURE_INVENTORY.md](final_visualization/FIGURE_INVENTORY.md) |
+| Pipeline notebook | [notebooks/counterfactual_cooling.ipynb](notebooks/counterfactual_cooling.ipynb) |
+| Runs | run 1 (2026-11-30); extension A1 (run 2b); rigour review A2 (run 3 = **final version**); log in [docs/RUN_LOG.md](docs/RUN_LOG.md) |
+| Scope revision A3 (2026-12-01) | research questions regrouped, equity archived, new siting maps from saved run-3 outputs; no retraining |
+| Final report | [report/final_report.pdf](report/final_report.pdf) (sources `final_report.md` / `.docx`); previous version in [report/archive_v1/](report/archive_v1/) |
+| Final figures, maps, GIS | [final_visualization/](final_visualization/), [FIGURE_INVENTORY.md](final_visualization/FIGURE_INVENTORY.md) |
+| Presentation, script, Q&A | [presentation/](presentation/) |
 
-## Key results (final version, run 3 — identical to run 1 / run 2b where shared)
+## Key results (final version)
 
 | | result | judgement |
 |---|---|---|
-| E1 canopy segmentation | U-Net test IoU **0.699** vs NDVI threshold 0.528; cell-fraction R² 0.968 (test blocks) | U-Net used for 2025 canopy |
-| E2 predictive accuracy (RQ1) | spatial-CV R² **0.862** (RMSE 1.66 °C) vs NDVI-only linear 0.701; 4 km blocks 0.847; nested CV 0.862 | H1 supported, robust |
-| E3 historical observational validation (RQ2) | observed **−0.36 °C** [−0.42, −0.22] vs model-estimated −0.65 °C [−0.69, −0.61] per +10 pp canopy; negative control −0.20 °C. Gap robust to out-of-fold, monotone-free and 4 km checks | **partly consistent**; × 0.551 shown only as an illustrative scenario |
-| E4 siting (RQ3), 200 ha | model-targeted **662k** person-°C vs HVI-first 268k, hottest-first 206k, canopy-gap 113k, random 165k | H3 supported at all budgets |
-| E6 does AI add value beyond population? | Population × heat 695k, Population-first 689k vs model-targeted 662k (200 ha); Cooling-only 128k | **H4 not supported** in all 19 robustness variations |
-| E7 equity | 65+-targeting: +27 % for 65+, −14 % overall; poverty-targeting: +33 % for the poverty group, −14 % overall (200 ha) | **H5 trade-off** at every budget |
-| Sensitivity | strategy ranking stable across caps 0.1–0.3, tie order and evaluation model; selected cells change with the cap (Jaccard 0.39–0.69) | rankings robust, locations indicative |
+| U-Net canopy mapping | test IoU **0.699** vs NDVI threshold 0.528; cell-fraction R² 0.968 | 2025 canopy from U-Net |
+| RQ1 temperature prediction | LightGBM spatial-CV R² **0.862**, RMSE **1.66 °C**; 4 km blocks 0.847; nested CV 0.862 (random forest 0.859, Appendix A of the report) | H1 supported |
+| RQ2 historical validation | model **−0.652 °C** [−0.689, −0.613] vs history **−0.359 °C** [−0.420, −0.218] per +10 pp canopy; ≈ 1.8×; negative control −0.197 °C | **partly consistent** |
+| RQ3 strategies, 200 ha | Population × Heat **695,368**, Population-first 688,758, Model-targeted 662,043 person-°C; HVI-first 268k, Hottest-first 206k, Random 165k, Cooling-only 128k, Canopy-gap 113k | H3 supported; H4 not supported (19/19 variations; one exception under the unconstrained evaluation model) |
+| RQ3 where to plant | Population × Heat 200 ha: 1,005 cells in 58 neighbourhoods; top 10 neighbourhoods = 56 % of benefit (Lower Moyamensing, Cobbs Creek, Upper Kensington, …); 430 cells chosen by all three leading strategies | preliminary planning recommendations |
 
-Full results and the answers to each question: [docs/RESULTS.md](docs/RESULTS.md) (final section).
+Full results: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Run
 
@@ -80,10 +78,12 @@ Then choose *Runtime → Change runtime type → T4 GPU* and *Run all*. All data
 
 ```text
 configs/   study.json — study area, periods, grid, scenario parameters, data URLs
-docs/      RESEARCH_DESIGN.md, DATA_SPEC.md, EXPERIMENT_PROTOCOL.md (pre-registered + amendments A1, A2), RUN_LOG.md, RESULTS.md, FINAL_VERSION.md
+docs/      RESEARCH_DESIGN.md, DATA_SPEC.md, EXPERIMENT_PROTOCOL.md (pre-registered + amendments A1, A2, A3), RUN_LOG.md, RESULTS.md, FINAL_VERSION.md
 notebooks/ counterfactual_cooling.ipynb — the full pipeline (Colab)
 scripts/   freeze_manifest.py — SHA-256 manifest of inputs and outputs
-report/    report_template.md → final report
+report/    final_report.md / .docx / .pdf (v2); archive_v1/ = previous report
+final_visualization/  figures (v2 + archive_v1), figure data, GIS, figure code
+presentation/         slides, speaker script, cue cards, Q&A
 data/      README only; raw and derived data are cached in Google Drive, not committed
 outputs/   run 1 (root), run2a_superseded/, run2/ (run 2b), final/ (run 3 = final version); each with its manifest
 ```
@@ -94,7 +94,7 @@ outputs/   run 1 (root), run2a_superseded/, run2/ (run 2b), final/ (run 3 = fina
 2. **Selection/audit separation.** Validation tiles and blocks choose settings; test tiles and blocks, and the 2008→2018 historical observational validation, grade them.
 3. **Baselines and nulls everywhere.** NDVI threshold vs U-Net, NDVI-only linear model vs LightGBM, and four simple siting rules plus 200 random draws vs model-targeted siting.
 4. **Declared constants.** Every parameter (grid size, planting cap, budgets, clear-scene threshold) is in `configs/study.json` with its reason, and is varied in the sensitivity analysis.
-5. **Negative results are kept.** The historical observations show smaller cooling than the model, and the AI ranking does not beat population rules (H4). Both are reported, not tuned away.
+5. **Negative results are kept.** The historical observations show smaller cooling than the model, and the model-targeted strategy does not beat population-based strategies (H4). Both are reported, not tuned away.
 
 ## Run locally (Windows / macOS / Linux, NVIDIA GPU recommended)
 
