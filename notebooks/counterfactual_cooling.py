@@ -64,7 +64,8 @@ try:
     display
 except NameError:                             # plain-python run
     display = print
-CACHE, OUT = ROOT / "cache", ROOT / "outputs"
+CACHE = ROOT / "cache"
+OUT = Path(os.environ.get("COOLING_OUT", ROOT / "outputs"))   # run 2 sets COOLING_OUT so run-1 outputs are never overwritten
 for d in (CACHE, OUT, LOCAL): d.mkdir(parents=True, exist_ok=True)
 
 CRS = "EPSG:32618"              # UTM zone 18N, metres
@@ -826,28 +827,39 @@ plt.title("Natural experiment: deciles of canopy change"); plt.tight_layout(); p
 # ## 11. Counterfactual cooling and budgeted siting
 #
 # **Present-day baseline:** calibrated U-Net canopy for the latest NAIP year (section 7).
-# **Intervention:** a chosen 1-ha cell receives `min(DELTA_MAX, plantable)` extra canopy fraction,
-# where plantable = 1 − canopy − building fraction − water fraction. Canopy context (300 m, 700 m) is recomputed,
-# so neighbouring cells also cool (spill-over). Benefit = Σ residents × cooling (person-°C).
+# **Intervention:** cells are filled in rank order; each receives up to `min(DELTA_MAX, plantable)` extra canopy fraction
+# (plantable = 1 − canopy − building fraction − water fraction). **The last cell receives only the remaining budget**
+# (protocol amendment A1.1), so the added canopy never exceeds the budget.
 #
-# Strategies, each filling the same budget of new canopy (ha):
-# 1. **Hottest first** — highest present-day observed LST (period C).
-# 2. **HVI first** — highest City HVI tract, then hottest.
-# 3. **Canopy gap first** — lowest present canopy (an equity-of-canopy rule).
-# 4. **Model-targeted** — highest residents × model-predicted local cooling per hectare.
-# 5. **Random** — 200 random draws (the null).
+# **Two different calculations (never mixed):**
+# - *Ranking* uses the **local approximation**: the cooling in a cell when only its own canopy changes (context held fixed).
+# - *Evaluation* uses the **full model**: canopy actually allocated in every cell, 300 m / 700 m context recomputed (spill-over).
+#
+# Benefit = Σ cells residents × modelled surface cooling (person-°C), for all residents, residents 65+ and residents below poverty.
+#
+# Strategies (same candidates, budget, cap, population and evaluation):
+#
+# | strategy | ranking score | origin |
+# |---|---|---|
+# | Hottest first | present-day LST | run 1 |
+# | HVI first | City HVI (ties by LST) | run 1 |
+# | Canopy gap first | lowest canopy | run 1 |
+# | Model-targeted | residents in 3×3 neighbourhood × local cooling per unit canopy | run 1 |
+# | Random | random order, 5 seeds × 100 draws | run 1 (seeds: A1.2) |
+# | Population-first | residents in 3×3 neighbourhood | A1.2 |
+# | Cooling-only | local cooling per unit canopy | A1.2 |
+# | Population × heat | residents in 3×3 neighbourhood × LST percentile rank | A1.2 |
+# | Model-targeted (65+) / (poverty) | as model-targeted, with that group's residents | A1.3 |
 
 # %%
+from scipy.stats import rankdata
+
+CELL_HA = RES * RES / 1e4
 feat_now = make_features(can_now)
 base_pred = np.full((H, W), np.nan); base_pred[valid] = f_model.predict(to_X(feat_now, M_COLS))
 
 def plantable(canopy, dmax=DELTA_MAX):
     return np.clip(np.minimum(dmax, 1 - canopy - bldg_frac - np.nan_to_num(water_frac)), 0, None) * valid
-
-def full_effect(selected, canopy=can_now, dmax=DELTA_MAX):
-    add = plantable(canopy, dmax) * selected
-    pred = np.full((H, W), np.nan); pred[valid] = f_model.predict(to_X(make_features(canopy + add), M_COLS))
-    return np.where(valid, pred - base_pred_for(canopy), 0.0), add
 
 _base_cache = {}
 def base_pred_for(canopy):
@@ -856,71 +868,190 @@ def base_pred_for(canopy):
         p = np.full((H, W), np.nan); p[valid] = f_model.predict(to_X(make_features(canopy), M_COLS)); _base_cache[key] = p
     return _base_cache[key]
 
+def full_effect(add, canopy=can_now):
+    """Full evaluation: `add` = canopy fraction actually allocated per cell; context features recomputed (spill-over)."""
+    new = canopy + add
+    assert np.nanmax(np.where(valid, new, 0)) <= 1 + 1e-9, "canopy above 1"
+    pred = np.full((H, W), np.nan); pred[valid] = f_model.predict(to_X(make_features(new), M_COLS))
+    return np.where(valid, pred - base_pred_for(canopy), 0.0), add
+
 def local_effect(canopy=can_now, dmax=DELTA_MAX):
-    """Cooling in the cell itself if only its own canopy changes (context held): used for ranking only."""
+    """Ranking only: cooling in the cell itself if only its own canopy rises by its plantable capacity (context held)."""
     f = make_features(canopy); f2 = dict(f); f2["canopy"] = canopy + plantable(canopy, dmax)
     d = np.zeros((H, W)); d[valid] = f_model.predict(to_X(f2, M_COLS)) - f_model.predict(to_X(f, M_COLS))
     return d
 
 def choose(order_score, budget_ha, canopy=can_now, dmax=DELTA_MAX):
+    """Greedy allocation in descending score. Returns the canopy fraction added per cell; the last cell gets only the
+    remaining budget, so Σ added ≤ budget and each cell ≤ its plantable capacity."""
     pl = plantable(canopy, dmax); cand = np.where(valid & (pl > 0.01))
-    order = np.argsort(-order_score[cand]); sel = np.zeros((H, W), bool); used = 0.0
+    order = np.argsort(-order_score[cand], kind="stable")
+    add = np.zeros((H, W)); remaining = float(budget_ha)
     for k in order:
-        if used >= budget_ha: break
-        r, c = cand[0][k], cand[1][k]; sel[r, c] = True; used += pl[r, c] * (RES * RES / 1e4)
-    return sel
+        if remaining <= 1e-9:
+            break
+        r, c = cand[0][k], cand[1][k]
+        a = min(pl[r, c], remaining / CELL_HA)
+        add[r, c] = a; remaining -= a * CELL_HA
+    return add
 
 lst_now = LS["C_now"]["lst_abs"]
 def score_strategies(canopy=can_now, dmax=DELTA_MAX, weight=pop):
     loc = local_effect(canopy, dmax); pl = plantable(canopy, dmax)
-    nb_pop = focal_mean(weight, valid, 3) * 9           # residents within the 3×3 neighbourhood
+    cool = (-loc) / np.maximum(pl, 1e-6)                          # local cooling per unit of added canopy fraction
+    nb = lambda w_: np.nan_to_num(focal_mean(w_, valid, 3) * 9)   # residents within the 3×3 neighbourhood
+    cand = valid & (pl > 0.01)
+    lst_c = np.where(np.isfinite(lst_now), lst_now, np.nanmin(lst_now[cand]))
+    heat_rank = np.zeros((H, W)); heat_rank[cand] = rankdata(lst_c[cand]) / cand.sum()   # LST percentile rank, 0–1
     return {
         "Hottest first": np.nan_to_num(lst_now, nan=-99),
-        "HVI first": np.nan_to_num(hvi_grid, nan=-1e9) + 1e-6 * np.nan_to_num(lst_now, nan=0),   # HVI, ties by heat
+        "HVI first": np.nan_to_num(hvi_grid, nan=-1e9) + 1e-6 * np.nan_to_num(lst_now, nan=0),
         "Canopy gap first": -canopy,
-        "Model-targeted": np.nan_to_num(nb_pop) * (-loc) / np.maximum(pl, 1e-6),
+        "Model-targeted": nb(weight) * cool,
+        "Population-first": nb(weight),
+        "Cooling-only": cool,
+        "Population × heat": nb(weight) * heat_rank,
+        "Model-targeted (65+)": nb(pop65) * cool,
+        "Model-targeted (poverty)": nb(pop_pov) * cool,
     }
 
 def benefit(effect, weight):
     return float(np.sum(np.nan_to_num(weight) * np.clip(-effect, 0, None)))
 
 WEIGHTS = {"all residents": pop, "residents 65+": pop65, "residents below poverty": pop_pov}
-results = []
+GROUP_TOTAL = {k: float(np.nansum(w)) for k, w in WEIGHTS.items()}
+
+def metrics(eff, add, canopy=can_now, budget=None, dmax=DELTA_MAX):
+    m = {"canopy_added_ha": float(add.sum() * CELL_HA), "cells_treated": int((add > 0).sum())}
+    for k, w in WEIGHTS.items():
+        b = benefit(eff, w)
+        m[f"person-°C ({k})"] = b
+        m[f"per-capita cooling °C ({k})"] = b / GROUP_TOTAL[k]
+        m[f"share ≥0.5°C ({k})"] = float(np.nansum(np.where(-eff >= 0.5, w, 0)) / GROUP_TOTAL[k])
+    m["mean cooling in treated cells (°C)"] = float(-eff[add > 0].mean()) if (add > 0).any() else np.nan
+    if budget is not None:
+        pl = plantable(canopy, dmax)
+        m["budget_ok"] = bool(m["canopy_added_ha"] <= budget + 1e-6)
+        m["max excess over plantable"] = float(np.max(add - pl))
+        m["max canopy after"] = float(np.nanmax(np.where(valid, canopy + add, 0)))
+    return m
+
 scores = score_strategies()
+ORIGINAL = ["Hottest first", "HVI first", "Canopy gap first", "Model-targeted"]
+results, allocs = [], {}
 for B in BUDGETS_HA:
     for name, sc in scores.items():
-        eff, add = full_effect(choose(sc, B))
-        results.append({"budget_ha": B, "strategy": name, "canopy_added_ha": add.sum(),
-                        **{f"person-°C ({k})": benefit(eff, w) for k, w in WEIGHTS.items()},
-                        "mean cooling in treated cells (°C)": -eff[add > 0].mean()})
-    rand = []
-    for _ in range(200):
-        eff, add = full_effect(choose(rng.random((H, W)), B))
-        rand.append({f"person-°C ({k})": benefit(eff, w) for k, w in WEIGHTS.items()})
-    rd = pd.DataFrame(rand)
-    results.append({"budget_ha": B, "strategy": "Random (mean of 200)", "canopy_added_ha": B,
-                    **rd.mean().to_dict(), "mean cooling in treated cells (°C)": np.nan,
-                    "random p95 (all residents)": rd["person-°C (all residents)"].quantile(.95)})
-siting = pd.DataFrame(results).round(1)
-if RESCALE != 1.0:   # E3 partly consistent: report benefits rescaled to the observed effect as well
+        add = choose(sc, B); eff, _ = full_effect(add)
+        allocs[(name, B)] = (add, eff)
+        results.append({"budget_ha": B, "strategy": name, **metrics(eff, add, budget=B)})
+    seed_rows = []
+    for seed in range(5):
+        g = np.random.default_rng(seed)
+        draws = []
+        for _ in range(100):
+            add = choose(g.random((H, W)), B); eff, _ = full_effect(add)
+            draws.append(metrics(eff, add, budget=B))
+        d = pd.DataFrame(draws)
+        seed_rows.append({"budget_ha": B, "seed": seed, "mean": d["person-°C (all residents)"].mean(),
+                          "sd": d["person-°C (all residents)"].std(), "p05": d["person-°C (all residents)"].quantile(.05),
+                          "p95": d["person-°C (all residents)"].quantile(.95), "budget_ok_all": bool(d.budget_ok.all())})
+        if seed == 0: pooled = d
+        else: pooled = pd.concat([pooled, d])
+    rows_seed = pd.DataFrame(seed_rows)
+    rand_seed_tables = rows_seed if B == BUDGETS_HA[0] else pd.concat([rand_seed_tables, rows_seed])
+    results.append({"budget_ha": B, "strategy": "Random (5 seeds × 100)",
+                    **{c: pooled[c].mean() for c in pooled.columns if c not in ("budget_ok",)},
+                    "budget_ok": bool(pooled.budget_ok.all()),
+                    "random sd (all residents)": pooled["person-°C (all residents)"].std(),
+                    "random p05 (all residents)": pooled["person-°C (all residents)"].quantile(.05),
+                    "random p95 (all residents)": pooled["person-°C (all residents)"].quantile(.95)})
+siting = pd.DataFrame(results)
+if RESCALE != 1.0:   # E3 partly consistent: also report benefits rescaled to the observed effect
     for k in WEIGHTS:
-        siting[f"person-°C ({k}) rescaled"] = (siting[f"person-°C ({k})"] * RESCALE).round(1)
+        siting[f"person-°C ({k}) rescaled"] = siting[f"person-°C ({k})"] * RESCALE
+siting = siting.round(4)
 siting.to_csv(OUT / "table_siting_strategies.csv", index=False); display(siting)
+rand_seed_tables.round(1).to_csv(OUT / "table_random_seeds.csv", index=False)
 
-# protocol E4 judgement (H3), all residents
+compliance = siting[["budget_ha", "strategy", "canopy_added_ha", "budget_ok", "max excess over plantable", "max canopy after"]]
+compliance.to_csv(OUT / "table_budget_compliance.csv", index=False)
+print("all budgets respected:", bool(compliance.budget_ok.all()),
+      "| max excess over plantable:", compliance["max excess over plantable"].max(),
+      "| max canopy after:", compliance["max canopy after"].max())
+
+# protocol E4 judgement (H3): original rules only, so the new strategies cannot change it
 h3 = []
 for B in BUDGETS_HA:
     t = siting[siting.budget_ha == B].set_index("strategy")
     m = t.loc["Model-targeted", "person-°C (all residents)"]
-    rules = t.drop(index=["Model-targeted", "Random (mean of 200)"])["person-°C (all residents)"]
-    p95 = t.loc["Random (mean of 200)", "random p95 (all residents)"]
+    rules = t.loc[["Hottest first", "HVI first", "Canopy gap first"], "person-°C (all residents)"]
+    p95 = t.loc["Random (5 seeds × 100)", "random p95 (all residents)"]
     h3.append({"budget_ha": B, "model-targeted": m, "best rule": rules.idxmax(), "best rule value": rules.max(),
                "random p95": p95, "H3 supported": bool(m > rules.max() and m > p95)})
 h3 = pd.DataFrame(h3); h3.to_csv(OUT / "table_h3_judgement.csv", index=False); display(h3)
 
+# amendment A1.2 judgement (H4) and A1.3 judgement (H5)
+hyp = []
+for B in BUDGETS_HA:
+    t = siting[siting.budget_ha == B].set_index("strategy")
+    m = t.loc["Model-targeted"]
+    for comp in ("Population-first", "Population × heat", "Cooling-only"):
+        hyp.append({"hypothesis": "H4", "budget_ha": B, "comparison": f"Model-targeted vs {comp}",
+                    "model-targeted": m["person-°C (all residents)"], "other": t.loc[comp, "person-°C (all residents)"],
+                    "ratio": m["person-°C (all residents)"] / t.loc[comp, "person-°C (all residents)"]})
+    hyp.append({"hypothesis": "H4", "budget_ha": B, "comparison": "verdict (beats Population-first AND Population × heat)",
+                "model-targeted": m["person-°C (all residents)"], "other": np.nan,
+                "ratio": float(m["person-°C (all residents)"] > t.loc["Population-first", "person-°C (all residents)"]
+                               and m["person-°C (all residents)"] > t.loc["Population × heat", "person-°C (all residents)"])})
+    for grp, strat in (("residents 65+", "Model-targeted (65+)"), ("residents below poverty", "Model-targeted (poverty)")):
+        gain = t.loc[strat, f"person-°C ({grp})"] / m[f"person-°C ({grp})"] - 1
+        loss = 1 - t.loc[strat, "person-°C (all residents)"] / m["person-°C (all residents)"]
+        hyp.append({"hypothesis": "H5", "budget_ha": B, "comparison": f"{strat} vs Model-targeted (all)",
+                    "model-targeted": m[f"person-°C ({grp})"], "other": t.loc[strat, f"person-°C ({grp})"],
+                    "ratio": t.loc[strat, f"person-°C ({grp})"] / m[f"person-°C ({grp})"],
+                    "group gain": gain, "all-resident loss": loss, "trade-off (>5% / >5%)": bool(gain > .05 and loss > .05)})
+hyp = pd.DataFrame(hyp).round(4); hyp.to_csv(OUT / "table_hypotheses_ext.csv", index=False); display(hyp)
+
+# equity table: every strategy × every group, at every budget
+eq_cols = ["budget_ha", "strategy"] + [c for c in siting.columns if c.startswith(("person-°C", "per-capita", "share ≥0.5"))]
+siting[eq_cols].to_csv(OUT / "table_equity_strategies.csv", index=False)
+
+# spatial overlap and selected cells at 200 ha
+B_OV = 200
+names = list(scores)
+sel = {n: allocs[(n, B_OV)][0] > 0 for n in names}
+jac = lambda a, b: (a & b).sum() / max((a | b).sum(), 1)
+overlap = pd.DataFrame([[jac(sel[a], sel[b]) for b in names] for a in names], index=names, columns=names).round(3)
+overlap.to_csv(OUT / "table_strategy_overlap_200ha.csv"); display(overlap)
+parts = []
+for n in names:
+    add, eff = allocs[(n, B_OV)]; r_, c_ = np.where(add > 0)
+    parts.append(gpd.GeoDataFrame({"strategy": n, "row": r_, "col": c_, "canopy_added_frac": add[r_, c_],
+                                   "canopy_added_ha": add[r_, c_] * CELL_HA, "cooling_in_cell_C": -eff[r_, c_],
+                                   "residents": pop[r_, c_], "residents_65plus": pop65[r_, c_], "residents_poverty": pop_pov[r_, c_]},
+                                  geometry=[box(*(T100 * (c, r + 1)), *(T100 * (c + 1, r))) for r, c in zip(r_, c_)], crs=CRS))
+pd.concat(parts).to_file(OUT / f"siting_cells_{B_OV}ha_all_strategies.gpkg")
+
+# curves (all residents), random band
 pv = siting.pivot(index="budget_ha", columns="strategy", values="person-°C (all residents)")
-pv.plot(marker="o", figsize=(7, 4.5)); plt.ylabel("person-°C of cooling (all residents)"); plt.xlabel("new canopy budget (ha)")
-plt.title("Benefit of each siting strategy"); plt.tight_layout(); plt.savefig(OUT / "fig_strategy_curves.png", dpi=130); plt.show()
+fig, ax = plt.subplots(figsize=(8, 5))
+for n in names:
+    ax.plot(pv.index, pv[n], marker="o", label=n, lw=2.2 if n == "Model-targeted" else 1.2,
+            ls="--" if n in ("Population-first", "Cooling-only", "Population × heat") else "-")
+rr = siting[siting.strategy.str.startswith("Random")].set_index("budget_ha")
+ax.fill_between(rr.index, rr["random p05 (all residents)"], rr["random p95 (all residents)"], color="grey", alpha=.25,
+                label="Random 5–95 % (5 seeds × 100)")
+ax.set_xlabel("new canopy budget (ha)"); ax.set_ylabel("person-°C of modelled surface cooling (all residents)")
+ax.legend(fontsize=7, ncol=2); ax.set_title("Benefit of each siting strategy (full evaluation)")
+plt.tight_layout(); plt.savefig(OUT / "fig_strategy_curves.png", dpi=130); plt.show()
+
+# small multiples of selected cells at 200 ha
+fig, axes = plt.subplots(2, 5, figsize=(20, 8.5))
+for a in axes.ravel(): a.axis("off")
+for a, n in zip(axes.ravel(), names):
+    a.imshow(np.where(valid, 1, np.nan), cmap="Greys", vmin=0, vmax=3)
+    ys, xs = np.where(sel[n]); a.scatter(xs, ys, s=1.5, c="crimson"); a.set_title(n, fontsize=10)
+plt.suptitle(f"Selected cells at {B_OV} ha"); plt.tight_layout(); plt.savefig(OUT / "fig_strategy_maps_200ha.png", dpi=110); plt.show()
 
 # %% [markdown]
 # ## 12. Sensitivity analysis
@@ -970,11 +1101,11 @@ cap_rows, tops = [], {}
 for dm in (0.1, 0.2, 0.3):
     sc = score_strategies(dmax=dm)
     for name in ("Hottest first", "Model-targeted"):
-        sel = choose(sc[name], 200, dmax=dm); eff, add = full_effect(sel, dmax=dm)
-        cap_rows.append({"DELTA_MAX": dm, "strategy": name, "person-°C (all, 200 ha)": benefit(eff, pop)})
-        if name == "Model-targeted": tops[dm] = sel
+        add = choose(sc[name], 200, dmax=dm); eff, _ = full_effect(add)
+        cap_rows.append({"DELTA_MAX": dm, "strategy": name, "person-°C (all, 200 ha)": benefit(eff, pop),
+                         "canopy_added_ha": add.sum() * CELL_HA})
+        if name == "Model-targeted": tops[dm] = add > 0
 cap_table = pd.DataFrame(cap_rows).round(1)
-jac = lambda a, b: (a & b).sum() / max((a | b).sum(), 1)
 cap_table["overlap of model-targeted cells with DELTA_MAX=0.2"] = [round(jac(tops[r.DELTA_MAX], tops[0.2]), 2) if r.strategy == "Model-targeted" else "" for r in cap_table.itertuples()]
 cap_table.to_csv(OUT / "table_sensitivity_cap.csv", index=False); display(cap_table)
 
@@ -983,8 +1114,8 @@ cap_table.to_csv(OUT / "table_sensitivity_cap.csv", index=False); display(cap_ta
 
 # %%
 B_MAP = 200
-sel_model = choose(scores["Model-targeted"], B_MAP); sel_hot = choose(scores["Hottest first"], B_MAP)
-eff_model, _ = full_effect(sel_model)
+add_model = choose(scores["Model-targeted"], B_MAP); sel_hot = choose(scores["Hottest first"], B_MAP) > 0
+eff_model, _ = full_effect(add_model); sel_model = add_model > 0
 pot = np.where(valid, -local_effect(), np.nan)
 fig, ax = plt.subplots(2, 2, figsize=(13, 13))
 panels = [(np.where(valid, lst_now, np.nan), "Present-day summer LST (°C)", "inferno", None),
@@ -1008,7 +1139,7 @@ for arr, name in [(lst_now, "lst_now.tif"), (can_now, "canopy_now.tif"), (pot, "
 r_, c_ = np.where(sel_model)
 cells = gpd.GeoDataFrame({
     "row": r_, "col": c_, "lst_now": lst_now[r_, c_], "canopy_now": can_now[r_, c_],
-    "canopy_added": plantable(can_now)[r_, c_], "local_cooling_C": pot[r_, c_], "residents": pop[r_, c_],
+    "canopy_added": add_model[r_, c_], "local_cooling_C": pot[r_, c_], "residents": pop[r_, c_],
     "hvi": hvi_grid[r_, c_], "tract": [tracts.GEOID.iloc[t] if t >= 0 else None for t in tract_idx[r_, c_]],
 }, geometry=[box(*(T100 * (c, r + 1)), *(T100 * (c + 1, r))) for r, c in zip(r_, c_)], crs=CRS)
 cells.sort_values("local_cooling_C", ascending=False).to_file(OUT / f"priority_cells_{B_MAP}ha.gpkg")
@@ -1040,7 +1171,13 @@ summary = {
     "E3 judgement": E3,
     "H3 supported at budgets": dict(zip(h3.budget_ha, h3["H3 supported"])),
     "200 ha: model-targeted / hottest / HVI / gap / random (person-°C)": [s200.get(k) for k in
-        ("Model-targeted", "Hottest first", "HVI first", "Canopy gap first", "Random (mean of 200)")],
+        ("Model-targeted", "Hottest first", "HVI first", "Canopy gap first", "Random (5 seeds × 100)")],
+    "200 ha: population-first / cooling-only / population × heat (person-°C)": [s200.get(k) for k in
+        ("Population-first", "Cooling-only", "Population × heat")],
+    "H4 supported at budgets": dict(zip(hyp[hyp.comparison.str.startswith("verdict")].budget_ha,
+                                        hyp[hyp.comparison.str.startswith("verdict")].ratio.astype(bool))),
+    "H5 trade-off at budgets (65+, poverty)": hyp[hyp.hypothesis == "H5"].groupby("budget_ha")["trade-off (>5% / >5%)"].apply(list).to_dict(),
+    "all budgets respected": bool(compliance.budget_ok.all()),
 }
 for k, v in summary.items(): print(f"{k}: {v}")
 json.dump({k: str(v) for k, v in summary.items()}, open(OUT / "key_numbers.json", "w"), indent=1)
