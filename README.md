@@ -38,6 +38,7 @@ NAIP ─► U-Net canopy (2 m) ─────────┘                   
 | Pipeline notebook | committed ([notebooks/counterfactual_cooling.ipynb](notebooks/counterfactual_cooling.ipynb)) |
 | First full run | **done** — run 1 (local, RTX 3060 Laptop), 2026-11-30; outputs and manifest in [outputs/](outputs/), log in [docs/RUN_LOG.md](docs/RUN_LOG.md) |
 | Results | [docs/RESULTS.md](docs/RESULTS.md) |
+| Extension (amendment A1, run 2b) | strategy decomposition (E6) and equity targeting (E7); outputs in [outputs/run2/](outputs/run2/) |
 | Report | template in [report/](report/) — interpretation to be written |
 
 ## Key results (run 1)
@@ -48,6 +49,8 @@ NAIP ─► U-Net canopy (2 m) ─────────┘                   
 | E2 LST model (RQ1) | spatial-CV R² **0.862** (RMSE 1.66 °C) vs NDVI-only linear 0.701; random-CV R² 0.878 | H1 supported |
 | E3 natural experiment (RQ2) | observed **−0.36 °C** [−0.42, −0.22] vs predicted −0.65 °C [−0.69, −0.61] per +10 pp canopy; negative control −0.20 °C | **partly consistent** → benefits also reported × 0.55 |
 | E4 siting (RQ3), 200 ha | model-targeted **662k** person-°C vs HVI-first 269k, hottest-first 207k, canopy-gap 113k, random 164k (p95 172k) | H3 supported at all four budgets |
+| E6 decomposition (run 2b, A1) | Population × heat 695k and Population-first 689k vs model-targeted 662k person-°C at 200 ha; Cooling-only 128k | **H4 not supported** at any budget |
+| E7 equity (run 2b, A1) | 65+-targeting: +27 % for 65+, −14 % overall; poverty-targeting: +33 % for poverty group, −14 % overall (200 ha) | **H5 trade-off** at every budget |
 | E5 sensitivity | 200 m grid R² 0.872; period transfer to 2021–24 R² 0.882; model-targeted beats hottest-first for planting caps 0.1/0.2/0.3 | direction robust |
 
 ## Run

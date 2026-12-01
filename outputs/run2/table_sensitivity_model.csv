@@ -1,0 +1,4 @@
+test,spatial R²,spatial RMSE,observed ΔLST per +10pp,predicted ΔLST per +10pp
+grid 200 m,0.872,1.526,-0.5,-0.962
+grid 100 m (main),0.862,1.659,-0.359,-0.652
+period transfer: A model → period C (2025 canopy),0.882,1.521,,

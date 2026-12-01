@@ -1,0 +1,17 @@
+{
+ "Landsat scenes kept (A / B / C)": "[12, 11, 13]",
+ "U-Net test IoU vs NDVI baseline IoU": "(np.float64(0.699), np.float64(0.528))",
+ "U-Net cell R\u00b2 (calibrated, test blocks)": "0.968",
+ "LST model spatial R\u00b2 (LightGBM M) vs NDVI-only linear": "(np.float32(0.862), np.float32(0.701))",
+ "random-CV R\u00b2 (leakage) for LightGBM M": "0.878",
+ "observed vs predicted \u0394LST per +10 pp canopy": "(np.float64(-0.359), np.float64(-0.652))",
+ "negative-control mean \u0394": "-0.197",
+ "E1 U-Net used for present canopy": "True",
+ "E3 judgement": "partly consistent",
+ "H3 supported at budgets": "{50: True, 100: True, 200: True, 400: True}",
+ "200 ha: model-targeted / hottest / HVI / gap / random (person-\u00b0C)": "[np.float64(662042.6389), np.float64(206474.9637), np.float64(268460.9825), np.float64(112520.3879), np.float64(164529.6325)]",
+ "200 ha: population-first / cooling-only / population \u00d7 heat (person-\u00b0C)": "[np.float64(688758.1664), np.float64(127763.0385), np.float64(695368.0354)]",
+ "H4 supported at budgets": "{50: False, 100: False, 200: False, 400: False}",
+ "H5 trade-off at budgets (65+, poverty)": "{50: [True, True], 100: [True, True], 200: [True, True], 400: [True, True]}",
+ "all budgets respected": "True"
+}

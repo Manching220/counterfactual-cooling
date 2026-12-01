@@ -39,3 +39,9 @@ Each run gets one dated entry: environment, what was checked (E0), choices made 
 - **Superseded because the budget check failed.** Added canopy was 100.0004 ha and 200.0019 ha for the 100 / 200 ha budgets (49.9999 and 399.994 ha for the others). Cause: the remaining budget was accumulated in float32 (NumPy 2 keeps float32 when a Python float is combined with a float32), so rounding error built up over ~1,000 cells. The error (≤ 0.002 ha) is far below anything that matters for results, but it breaks the A1.1 tolerance (1e-6 ha). Fixed by float64 accounting.
 - **Tie-breaking found to matter for Canopy gap first.** Many candidate cells have exactly 0 canopy and tie on the score. Run 1 (quicksort) and run 2a (stable sort) ordered the ties differently: 50 ha gave 26,671 vs 6,791 person-°C. Fixed by breaking ties with a fixed seeded random order for every strategy (`TIEBREAK`, seed 43). Ties are reported in `table_score_ties.csv`. This is a methodological finding: rules with many tied scores are not fully specified without a tie rule.
 - Run 2a results are kept for transparency and are not reported as findings.
+
+### Run 2b (extension, amendment A1) — 2026-12-01, reported
+- Code e8f5aba (float64 budget accounting, seeded tie-break), output folder `run/outputs_run2b` → repository `outputs/run2/`. PIPELINE_EXIT 0. Manifest: 24 inputs, 31 outputs.
+- E0–E3 identical to run 1. All budget checks pass (exactly 50 / 100 / 200 / 400 ha; no plantable excess; canopy ≤ 1).
+- H3: supported at all budgets (unchanged). **H4: not supported at any budget.** H5: trade-off at every budget for both groups.
+- Small changes in the original strategies vs run 1 come from the budget correction (run 1 overshot by up to ~0.2 ha) and, for Canopy gap first and HVI first, from the new tie-break.
